@@ -122,7 +122,8 @@ private:
     // whether shift (fine control) is held
     int m_heldRotation { 0 };
     int m_heldThrust { 0 };
-    // Whether the left trigger (the capture field) is pulled
+    // Whether the capture field's key (Z) is held, or the left trigger pulled
+    bool m_captureKeyHeld { false };
     bool m_leftTriggerPulled { false };
     bool m_shiftHeld { false };
     bool m_cursorVisible { false };

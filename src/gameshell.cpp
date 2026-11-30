@@ -364,6 +364,7 @@ void GameShell::processGameKeyEvent(const GameInputEvent& event, bool paused)
                 m_controlHandlers[KeyControls::PAUSE](true, 0.f);
                 break;
             case Qt::Key_Z:
+                m_captureKeyHeld = true;
                 if (!paused) {
                     m_controlHandlers[KeyControls::CAPTURE](true, 0.f);
                 }
@@ -422,6 +423,10 @@ void GameShell::processGameKeyEvent(const GameInputEvent& event, bool paused)
                 }
                 m_controlHandlers[KeyControls::RIGHT](false, 0.f);
                 break;
+            case Qt::Key_Z:
+                m_captureKeyHeld = false;
+                m_controlHandlers[KeyControls::CAPTURE](false, 0.f);
+                break;
             case Qt::Key_Shift:
                 // Switch any held rotate / thrust keys back to normal control
                 m_shiftHeld = false;
@@ -464,6 +469,10 @@ void GameShell::releaseHeldKeys()
     if (m_heldThrust != 0) {
         m_controlHandlers[KeyControls::ACCELERATE](false, 0.f);
     }
+    if (m_captureKeyHeld) {
+        m_controlHandlers[KeyControls::CAPTURE](false, 0.f);
+    }
+    m_captureKeyHeld = false;
     m_heldRotation = 0;
     m_heldThrust = 0;
     m_shiftHeld = false;
@@ -498,8 +507,8 @@ void GameShell::processGamepadForGame()
                     }
                     updateThrustRumble(v);
 
-                    // Left trigger for the capture field, when it's pulled
-                    // past halfway (and not again until it's been let go)
+                    // Left trigger for the capture field, on while it's
+                    // pulled past halfway
                     float trigger = evt.analogue.leftTrigger;
                     if (!m_leftTriggerPulled && trigger > TRIGGER_PULLED) {
                         m_leftTriggerPulled = true;
@@ -507,6 +516,7 @@ void GameShell::processGamepadForGame()
                         m_controlHandlers[KeyControls::CAPTURE](true, trigger);
                     } else if (m_leftTriggerPulled && trigger < TRIGGER_RELEASED) {
                         m_leftTriggerPulled = false;
+                        m_controlHandlers[KeyControls::CAPTURE](false, 0.f);
                     }
                     break;
                 }

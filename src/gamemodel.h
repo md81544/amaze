@@ -30,10 +30,10 @@ namespace amaze {
 // tuned for this rate.
 constexpr int TICKS_PER_SECOND = 120;
 
-// The capture field (see GameModel::activateCapture()) lasts this long once
-// activated, and then takes this long to recharge before it can be used again
-constexpr double CAPTURE_SECONDS = 2.0;
-constexpr double CAPTURE_RECHARGE_SECONDS = 2.0 * CAPTURE_SECONDS;
+// The capture field (see GameModel::setCaptureHeld()) can be on for this long
+// from fully charged, and takes this long to recharge from empty
+constexpr double CAPTURE_SECONDS = 0.6;
+constexpr double CAPTURE_RECHARGE_SECONDS = 8.0;
 // The field is a cone in front of the ship, this many degrees either side of
 // the ship's direction, reaching from its nose out to a ship's length (39
 // units) beyond it. Distances are from the ship's centre.
@@ -145,16 +145,18 @@ public:
     // Debris falling into each object with gravity
     const std::vector<GravityField>& gravityFields() const;
 
-    // The capture field: activating it (if it's fully charged) switches it on
-    // for CAPTURE_SECONDS, while which ricochets in front of the ship are
-    // pulled towards it, and are captured rather than doing damage if they
-    // hit it from in front. It then recharges over CAPTURE_RECHARGE_SECONDS.
-    void activateCapture();
+    // The capture field is on while its control is held (and it has some
+    // charge): ricochets in front of the ship are pulled towards it, and are
+    // captured rather than doing damage if they hit it from in front. Its
+    // charge runs down while it's on, lasting CAPTURE_SECONDS from full, and
+    // recharges while it's off, taking CAPTURE_RECHARGE_SECONDS from empty.
+    // It can be switched on again whenever it has some charge. If it runs
+    // out, it switches off, and needs the control pressing again.
+    void setCaptureHeld(bool held);
     bool captureActive() const;
-    // From 1 (fully charged, so it can be used) down to 0 as it's used, and
-    // back up as it recharges
+    // From 1 (fully charged) down to 0 as it's used, and back up as it recharges
     double captureCharge() const;
-    // Ticks since the capture field was activated (while it's active)
+    // How many ticks it's been on for, in all (for animating it)
     int captureTicks() const;
     // How many ricochets the ship has captured
     int capturedRicochets() const;
@@ -204,7 +206,8 @@ private:
     // active or the point isn't in the field)
     QPointF capturePull(QPointF point) const;
     void tickCapture();
-    int m_captureTicksLeft { 0 }; // while it's active
+    bool m_captureOn { false };
+    int m_captureTicks { 0 };
     double m_captureCharge { 1.0 };
     int m_capturedRicochets { 0 };
     // As shipContact(), for a shape touching walls (only)

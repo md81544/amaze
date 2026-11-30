@@ -47,7 +47,7 @@ constexpr double RICOCHET_INVERSE_MASS = 2.0;
 
 // The capture field's pull (see capturePull()) on ricochets in it, in units per
 // tick per tick
-constexpr double CAPTURE_PULL = 0.05;
+constexpr double CAPTURE_PULL = 0.1;
 
 // Impacts (see bounceShip()) slower than this don't weaken the shield, e.g.
 // when the ship is thrust against a wall
@@ -196,7 +196,8 @@ void GameModel::initialise(const std::string& levelFileName)
     m_levelIntroduction.clear();
     m_allDynamicGameShapes.clear();
     m_ricochetHits.clear();
-    m_captureTicksLeft = 0;
+    m_captureOn = false;
+    m_captureTicks = 0;
     m_captureCharge = 1.0;
     m_capturedRicochets = 0;
     m_gravityFields.clear();
@@ -565,23 +566,23 @@ QPointF GameModel::capturePull(QPointF point) const
     return towards / distance * CAPTURE_PULL;
 }
 
-void GameModel::activateCapture()
+void GameModel::setCaptureHeld(bool held)
 {
-    if (m_captureTicksLeft == 0 && m_captureCharge >= 1.0) {
-        m_captureTicksLeft = static_cast<int>(std::lround(CAPTURE_SECONDS * TICKS_PER_SECOND));
-    }
+    m_captureOn = held && m_captureCharge > 0.0;
 }
 
 void GameModel::tickCapture()
 {
-    const double captureTicks = CAPTURE_SECONDS * TICKS_PER_SECOND;
-    if (m_captureTicksLeft > 0) {
-        --m_captureTicksLeft;
-        m_captureCharge = m_captureTicksLeft / captureTicks;
+    if (m_captureOn) {
+        ++m_captureTicks;
+        m_captureCharge -= 1.0 / (CAPTURE_SECONDS * TICKS_PER_SECOND);
+        // (Allowing for rounding, so it lasts exactly CAPTURE_SECONDS from full)
+        if (m_captureCharge < 1e-9) {
+            m_captureCharge = 0.0;
+            m_captureOn = false;
+        }
     } else if (m_captureCharge < 1.0) {
-        m_captureCharge
-            = std::min(m_captureCharge + 1.0 / (CAPTURE_RECHARGE_SECONDS * TICKS_PER_SECOND), 1.0);
-        // (Allowing for rounding, so it's ready after exactly the recharge time)
+        m_captureCharge += 1.0 / (CAPTURE_RECHARGE_SECONDS * TICKS_PER_SECOND);
         if (m_captureCharge > 1.0 - 1e-9) {
             m_captureCharge = 1.0;
         }
@@ -590,7 +591,7 @@ void GameModel::tickCapture()
 
 bool GameModel::captureActive() const
 {
-    return m_captureTicksLeft > 0;
+    return m_captureOn;
 }
 
 double GameModel::captureCharge() const
@@ -600,10 +601,7 @@ double GameModel::captureCharge() const
 
 int GameModel::captureTicks() const
 {
-    if (!captureActive()) {
-        return 0;
-    }
-    return static_cast<int>(std::lround(CAPTURE_SECONDS * TICKS_PER_SECOND)) - m_captureTicksLeft;
+    return m_captureTicks;
 }
 
 int GameModel::capturedRicochets() const
@@ -820,7 +818,7 @@ void GameModel::tick()
     if (m_gameState == GameState::Running) {
         tickCapture();
     } else if (m_gameState == GameState::Exploding) {
-        m_captureTicksLeft = 0;
+        m_captureOn = false;
     }
 
     for (const auto& shape : m_allDynamicGameShapes) {

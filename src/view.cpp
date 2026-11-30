@@ -114,10 +114,8 @@ const QColor INTRO_TEXT_COLOUR = PANEL_VALUE_COLOUR;
 // The panel is a little translucent, so the level shows faintly through it
 constexpr int INTRO_BACKGROUND_ALPHA = 230;
 
-// The capture field's bar: blue while it's on, dull amber while it's
-// recharging, and the usual fill when it's ready
+// The capture field's bar: blue while it's on, and otherwise the usual fill
 const QColor CAPTURE_ACTIVE_BAR_COLOUR(20, 50, 140);
-const QColor CAPTURE_RECHARGING_BAR_COLOUR(90, 60, 0);
 // The status panel's label for the number of ricochets the ship has captured
 const char* const CAPTURED_LABEL = "Ballast:";
 
@@ -584,9 +582,7 @@ void View::drawStatusPanel(QPainter& painter) const
     barRow(
         READING_LABELS[5],
         charge,
-        m_model.captureActive() ? CAPTURE_ACTIVE_BAR_COLOUR
-            : charge < 1.0      ? CAPTURE_RECHARGING_BAR_COLOUR
-                                : BAR_FILL_COLOUR);
+        m_model.captureActive() ? CAPTURE_ACTIVE_BAR_COLOUR : BAR_FILL_COLOUR);
     row(READING_LABELS[6],
         QString::number(m_model.capturedRicochets()),
         PANEL_VALUE_COLOUR);
@@ -646,9 +642,9 @@ void View::drawCaptureField(QPainter& painter, const QTransform& arenaTransform)
         return;
     }
     const int ticks = m_model.captureTicks();
-    const int ticksLeft
-        = static_cast<int>(std::lround(CAPTURE_SECONDS * TICKS_PER_SECOND)) - ticks;
-    const double fade = std::min(static_cast<double>(ticksLeft) / CAPTURE_FADE_TICKS, 1.0);
+    // Fading as it runs out
+    const double ticksLeft = m_model.captureCharge() * CAPTURE_SECONDS * TICKS_PER_SECOND;
+    const double fade = std::min(ticksLeft / CAPTURE_FADE_TICKS, 1.0);
 
     // The ship's direction (its rotation is anticlockwise from up; y is down)
     const double rotation = ship.rotation() * std::numbers::pi / 180.0;

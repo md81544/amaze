@@ -156,8 +156,8 @@ void Controller::registerControlHandlers()
     m_shell.registerControlHandler(KeyControls::CAPTURE, [&](const bool isKeyDown, const float) {
         if (isKeyDown) {
             startPlayIfReady();
-            m_gameModel.activateCapture();
         }
+        m_gameModel.setCaptureHeld(isKeyDown);
     });
 
     // Menu
@@ -310,6 +310,7 @@ void Controller::processMenu()
         m_currentMenu = MenuType::Main;
         m_shell.rumble(0, 0, 0); // turn off any rumbles
         m_gameModel.shipModel().setIsAccelerating(false, 0.f);
+        m_gameModel.setCaptureHeld(false);
         m_view.stopSounds();
         // Which levels can be chosen, with the current one selected
         m_shell.updateMenuLevels(m_progress, m_gameModel.levelFileName());

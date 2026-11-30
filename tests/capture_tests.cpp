@@ -1,4 +1,4 @@
-// Tests for the ship's capture field (see GameModel::activateCapture()), by
+// Tests for the ship's capture field (see GameModel::setCaptureHeld()), by
 // running the GameModel's simulation
 
 #include "gamemodel.h"
@@ -70,6 +70,9 @@ private:
 
 const int CAPTURE_TICKS = static_cast<int>(CAPTURE_SECONDS * TICKS_PER_SECOND);
 const int RECHARGE_TICKS = static_cast<int>(CAPTURE_RECHARGE_SECONDS * TICKS_PER_SECOND);
+// The ricochets in these tests reach the ship within about a quarter of a
+// second, while the field is still on
+static_assert(CAPTURE_SECONDS >= 0.3, "the tests' ricochets need longer to reach the ship");
 
 // The ship at (500, 500) with the given rotation, and a 10 x 10 rock centred
 // on (x, y), moving at the angle and speed
@@ -94,10 +97,10 @@ std::string level(double shipRotation, double x, double y, double angle, double 
         speed);
 }
 
-// Runs (for up to the capture field's time) until a ricochet hits something
+// Runs (for up to a few seconds) until a ricochet hits something
 std::optional<RicochetHit> runUntilHit(TestLevel& level)
 {
-    for (int tick = 0; tick < CAPTURE_TICKS; ++tick) {
+    for (int tick = 0; tick < 5 * TICKS_PER_SECOND; ++tick) {
         level.model().tick();
         auto hits = level.model().takeRicochetHits();
         if (!hits.empty()) {
@@ -110,50 +113,75 @@ std::optional<RicochetHit> runUntilHit(TestLevel& level)
 
 } // namespace
 
-TEST_CASE("The capture field lasts a set time, then must fully recharge before it can be used")
+TEST_CASE("The capture field is on while held, using up its charge, which recharges while it's off")
 {
     TestLevel test(level(0, 1000, 1000, 0, 0));
     GameModel& model = test.model();
     CHECK_FALSE(model.captureActive());
     CHECK(model.captureCharge() == 1);
 
-    model.activateCapture();
+    // Held for half its time: half its charge
+    model.setCaptureHeld(true);
     CHECK(model.captureActive());
     test.ticks(CAPTURE_TICKS / 2);
+    CHECK(model.captureActive());
     CHECK(model.captureCharge() == Approx(0.5));
-    // Activating it again doesn't make it last longer
-    model.activateCapture();
-    test.ticks(CAPTURE_TICKS / 2 - 1);
+
+    // Let go, it's off, and recharges from what's left
+    model.setCaptureHeld(false);
+    CHECK_FALSE(model.captureActive());
+    test.ticks(RECHARGE_TICKS / 4);
+    CHECK(model.captureCharge() == Approx(0.75));
+
+    // It can be used again before it's fully recharged, for as long as its
+    // charge lasts
+    model.setCaptureHeld(true);
+    CHECK(model.captureActive());
+    test.ticks(CAPTURE_TICKS * 3 / 4 - 1);
     CHECK(model.captureActive());
     test.ticks(1);
     CHECK_FALSE(model.captureActive());
     CHECK(model.captureCharge() == 0);
 
-    // It can't be used while it's recharging
-    test.ticks(RECHARGE_TICKS / 2);
-    CHECK(model.captureCharge() == Approx(0.5));
-    model.activateCapture();
+    // With no charge at all, it can't be switched on
+    model.setCaptureHeld(true);
     CHECK_FALSE(model.captureActive());
-    test.ticks(RECHARGE_TICKS / 2 - 1);
+
+    // Having run out, it doesn't come back on by itself as it recharges...
+    test.ticks(RECHARGE_TICKS / 10);
+    CHECK(model.captureCharge() > 0);
+    CHECK_FALSE(model.captureActive());
+    // ...but can be switched on again straight away, with what charge it has
+    model.setCaptureHeld(true);
+    CHECK(model.captureActive());
+    int ticksOn = 0;
+    while (model.captureActive() && ticksOn < CAPTURE_TICKS) {
+        test.ticks(1);
+        ++ticksOn;
+    }
+    CHECK_FALSE(model.captureActive());
+    CHECK(ticksOn <= CAPTURE_TICKS / 10 + 1);
+
+    // From empty, it takes the full recharge time to recharge fully
+    test.ticks(RECHARGE_TICKS - 1);
     CHECK(model.captureCharge() < 1);
-    model.activateCapture();
-    CHECK_FALSE(model.captureActive());
     test.ticks(1);
     CHECK(model.captureCharge() == 1);
-    model.activateCapture();
+    model.setCaptureHeld(true);
     CHECK(model.captureActive());
 
-    // Only while the game is running
+    // Its charge is only used while the game is running
     model.setGameState(GameState::Paused);
     test.ticks(CAPTURE_TICKS);
     CHECK(model.captureActive());
+    CHECK(model.captureCharge() == 1);
 }
 
 TEST_CASE("A ricochet hitting the front of the ship while the capture field is on is captured")
 {
     // Coming down onto the ship's nose (the ship points up)
-    TestLevel test(level(0, 500, 420, 180, 0.5));
-    test.model().activateCapture();
+    TestLevel test(level(0, 500, 455, 180, 1));
+    test.model().setCaptureHeld(true);
     const auto hit = runUntilHit(test);
     REQUIRE(hit.has_value());
     CHECK(hit->target == RicochetHit::Target::Captured);
@@ -172,8 +200,8 @@ TEST_CASE("A ricochet hitting the front of the ship while the capture field is o
 TEST_CASE("The capture field doesn't protect the ship from ricochets hitting it from behind")
 {
     // Coming up into the ship's tail
-    TestLevel test(level(0, 500, 580, 0, 0.5));
-    test.model().activateCapture();
+    TestLevel test(level(0, 500, 545, 0, 1));
+    test.model().setCaptureHeld(true);
     const auto hit = runUntilHit(test);
     REQUIRE(hit.has_value());
     CHECK(hit->target == RicochetHit::Target::Ship);
@@ -183,7 +211,7 @@ TEST_CASE("The capture field doesn't protect the ship from ricochets hitting it 
 
 TEST_CASE("Without the capture field, a ricochet hitting the front of the ship damages it")
 {
-    TestLevel test(level(0, 500, 420, 180, 0.5));
+    TestLevel test(level(0, 500, 455, 180, 1));
     const auto hit = runUntilHit(test);
     REQUIRE(hit.has_value());
     CHECK(hit->target == RicochetHit::Target::Ship);
@@ -203,9 +231,9 @@ TEST_CASE("The capture field pulls in ricochets passing in front of the ship")
     }
     {
         TestLevel test(passing);
-        // Switched on as it's about to reach the field
+        // Switched on (and held) as it's about to reach the field
         test.ticks(140);
-        test.model().activateCapture();
+        test.model().setCaptureHeld(true);
         const auto hit = runUntilHit(test);
         REQUIRE(hit.has_value());
         CHECK(hit->target == RicochetHit::Target::Captured);
@@ -216,8 +244,8 @@ TEST_CASE("The capture field pulls in ricochets passing in front of the ship")
 TEST_CASE("The capture field turns with the ship")
 {
     // The ship points left; the rock comes from the left
-    TestLevel test(level(90, 420, 500, -90, 0.5));
-    test.model().activateCapture();
+    TestLevel test(level(90, 455, 500, -90, 1));
+    test.model().setCaptureHeld(true);
     const auto hit = runUntilHit(test);
     REQUIRE(hit.has_value());
     CHECK(hit->target == RicochetHit::Target::Captured);
