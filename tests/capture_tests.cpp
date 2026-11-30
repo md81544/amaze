@@ -11,13 +11,16 @@
 #include <format>
 #include <fstream>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <string>
 
 using Catch::Approx;
+using marengo::amaze::CAPTURE_FAR;
 using marengo::amaze::CAPTURE_RECHARGE_SECONDS;
 using marengo::amaze::CAPTURE_SECONDS;
 using marengo::amaze::GameModel;
+using marengo::amaze::FIRE_SPEED;
 using marengo::amaze::GameShape;
 using marengo::amaze::GameState;
 using marengo::amaze::RicochetHit;
@@ -75,16 +78,26 @@ const int RECHARGE_TICKS = static_cast<int>(CAPTURE_RECHARGE_SECONDS * TICKS_PER
 static_assert(CAPTURE_SECONDS >= 0.3, "the tests' ricochets need longer to reach the ship");
 
 // The ship at (500, 500) with the given rotation, and a 10 x 10 rock centred
-// on (x, y), moving at the angle and speed
-std::string level(double shipRotation, double x, double y, double angle, double speed)
+// on (x, y), moving at the angle and speed, plus any other walls and breakables
+std::string level(
+    double shipRotation,
+    double x,
+    double y,
+    double angle,
+    double speed,
+    const std::string& walls = "",
+    const std::string& breakables = "")
 {
     return std::format(
         R"({{ "formatVersion": 2, "ship": {{ "x": 500, "y": 500, "rotation": {} }},
-          "walls": [ {{ "points": [[1500, 1500], [1600, 1500]] }} ],
+          "walls": [ {{ "points": [[1500, 1500], [1600, 1500]] }}{} ],
+          "breakables": [ {} ],
           "specialObjects": [ {{
             "lines": [ {{ "points": [[{}, {}], [{}, {}], [{}, {}], [{}, {}]], "closed": true }} ],
             "ricochet": {{ "angle": {}, "speed": {} }}, "name": "rock" }} ] }})",
         shipRotation,
+        walls.empty() ? "" : ", " + walls,
+        breakables,
         x - 5,
         y - 5,
         x + 5,
@@ -109,6 +122,23 @@ std::optional<RicochetHit> runUntilHit(TestLevel& level)
         }
     }
     return std::nullopt;
+}
+
+// Captures the rock (coming down onto the ship's nose from just in front of
+// it), leaving the capture field off
+void captureRock(TestLevel& test)
+{
+    test.model().setCaptureHeld(true);
+    const auto hit = runUntilHit(test);
+    REQUIRE(hit.has_value());
+    REQUIRE(hit->target == RicochetHit::Target::Captured);
+    test.model().setCaptureHeld(false);
+    REQUIRE(test.model().capturedRicochets() == 1);
+}
+
+double speedOf(const GameShape& shape)
+{
+    return std::hypot(shape.getVelocity().x(), shape.getVelocity().y());
 }
 
 } // namespace
@@ -249,4 +279,109 @@ TEST_CASE("The capture field turns with the ship")
     const auto hit = runUntilHit(test);
     REQUIRE(hit.has_value());
     CHECK(hit->target == RicochetHit::Target::Captured);
+}
+
+TEST_CASE("Captured ballast is fired from the ship's nose, in the direction it's pointing")
+{
+    for (double rotation : { 0.0, 90.0 }) {
+        INFO(rotation);
+        // The rock comes at the ship's nose
+        const double radians = rotation * std::numbers::pi / 180.0;
+        const QPointF forward(-std::sin(radians), -std::cos(radians));
+        const QPointF start = QPointF(500, 500) + forward * 45;
+        TestLevel test(level(rotation, start.x(), start.y(), rotation + 180, 1));
+        captureRock(test);
+        auto rock = test.shape("rock");
+
+        REQUIRE(test.model().fireBallast());
+        CHECK(test.model().capturedRicochets() == 0);
+        CHECK(rock->IsActive());
+        CHECK(rock->isVisible());
+        CHECK(rock->getVelocity().x() == Approx(forward.x() * FIRE_SPEED).margin(1e-9));
+        CHECK(rock->getVelocity().y() == Approx(forward.y() * FIRE_SPEED).margin(1e-9));
+        // Just clear of the nose (20 units from the ship's centre)
+        const QPointF offset = QPointF(rock->getPosX(), rock->getPosY()) - QPointF(500, 500);
+        CHECK(QPointF::dotProduct(offset, forward) > 20);
+        CHECK(QPointF::dotProduct(offset, forward) < 35);
+        CHECK_FALSE(rock->intersectCheck(test.model().shipModel().shipGameShape()));
+
+        // It flies off as a ricochet, at its speed
+        test.ticks(60);
+        CHECK(speedOf(*rock) == Approx(FIRE_SPEED));
+        CHECK(QPointF::dotProduct(QPointF(rock->getPosX(), rock->getPosY()) - QPointF(500, 500), forward)
+              > 100);
+        CHECK_FALSE(rock->isLeavingShip());
+        CHECK(test.model().takeRicochetHits().empty());
+
+        // There's nothing left to fire
+        CHECK_FALSE(test.model().fireBallast());
+    }
+}
+
+TEST_CASE("Ballast isn't pulled back in by the capture field as it's fired")
+{
+    TestLevel test(level(0, 500, 455, 180, 1));
+    captureRock(test);
+    test.model().setCaptureHeld(true);
+    REQUIRE(test.model().fireBallast());
+    auto rock = test.shape("rock");
+    test.ticks(30);
+    CHECK(speedOf(*rock) == Approx(FIRE_SPEED));
+    CHECK(rock->getPosY() < 500 - CAPTURE_FAR);
+    CHECK(test.model().capturedRicochets() == 0);
+}
+
+TEST_CASE("Ballast fired by a ship overtaking it doesn't hit the ship")
+{
+    TestLevel test(level(0, 500, 455, 180, 1));
+    captureRock(test);
+    // Flying forwards (up) faster than ballast is fired. (The ship moves by
+    // -(dX, dY) each tick.)
+    test.model().shipModel().setDy(4);
+    REQUIRE(test.model().fireBallast());
+    test.ticks(120);
+    CHECK(test.model().takeRicochetHits().empty());
+    CHECK(test.model().shield() == 1);
+    CHECK(test.shape("rock")->IsActive());
+}
+
+TEST_CASE("Fired ballast behaves as any other ricochet")
+{
+    SECTION("It bounces off walls, and can come back and hit the ship")
+    {
+        TestLevel test(level(0, 500, 455, 180, 1, R"({ "points": [[400, 300], [600, 300]] })"));
+        captureRock(test);
+        REQUIRE(test.model().fireBallast());
+        const auto hit = runUntilHit(test);
+        REQUIRE(hit.has_value());
+        CHECK(hit->target == RicochetHit::Target::Ship);
+        CHECK(test.model().shield() < 1);
+    }
+    SECTION("It breaks breakables")
+    {
+        TestLevel test(
+            level(0, 500, 455, 180, 1, "", R"({ "lines": [ { "points": [[400, 300], [600, 300]] } ] })"));
+        // (The rock starts below the breakable, so doesn't reach it)
+        captureRock(test);
+        REQUIRE(test.model().fireBallast());
+        const auto hit = runUntilHit(test);
+        REQUIRE(hit.has_value());
+        CHECK(hit->target == RicochetHit::Target::Breakable);
+        CHECK_FALSE(test.shape("breakable_0")->IsActive());
+    }
+}
+
+TEST_CASE("Ballast can't be fired with a wall in the way")
+{
+    // A wall just in front of the ship's nose
+    TestLevel test(level(0, 500, 455, 180, 1, R"({ "points": [[400, 470], [480, 470]] })"));
+    // (The rock comes down beside the end of the wall)
+    captureRock(test);
+    test.model().shipModel().setShipX(450);
+    CHECK_FALSE(test.model().fireBallast());
+    CHECK(test.model().capturedRicochets() == 1);
+    CHECK_FALSE(test.shape("rock")->IsActive());
+    // Clear of it, it can
+    test.model().shipModel().setShipX(500);
+    CHECK(test.model().fireBallast());
 }

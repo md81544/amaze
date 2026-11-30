@@ -76,6 +76,10 @@ public:
     void setVelocity(QPointF velocity);
     // Counts down its time to live, if it has one; returns true once it's expired
     bool ageOneTick();
+    // A ricochet which has just been fired from the ship, until it's clear of
+    // it: meanwhile the ship can't hit or capture it, nor the capture field pull it
+    void setLeavingShip(bool value);
+    bool isLeavingShip() const;
     // A ricochet implodes when it hits something, or its time is up: it stops
     // colliding at once, and breaks apart, its pieces flying off and fading
     // away over a moment
@@ -119,6 +123,7 @@ private:
     bool m_ricochets { false };
     QPointF m_velocity;
     std::optional<int> m_ticksToLive;
+    bool m_leavingShip { false };
     // Ticks left of its implosion (0 if it isn't imploding), and how each of
     // its pieces (one for each line) is moving
     int m_implosionTicks { 0 };

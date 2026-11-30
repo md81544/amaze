@@ -45,6 +45,9 @@ constexpr double RICOCHET_DAMAGE_MAX = 1.0;
 // knocks the ship: 0 would be like hitting a wall at the same speed
 constexpr double RICOCHET_INVERSE_MASS = 2.0;
 
+// Fired ballast (see fireBallast()) starts this far clear of the ship's nose
+constexpr double FIRE_CLEARANCE = 2.0;
+
 // The capture field's pull (see capturePull()) on ricochets in it, in units per
 // tick per tick
 constexpr double CAPTURE_PULL = 0.1;
@@ -199,7 +202,7 @@ void GameModel::initialise(const std::string& levelFileName)
     m_captureOn = false;
     m_captureTicks = 0;
     m_captureCharge = 1.0;
-    m_capturedRicochets = 0;
+    m_ballast.clear();
     m_gravityFields.clear();
 
     m_shipModel = newShipModel();
@@ -470,7 +473,9 @@ void GameModel::moveRicochet(const std::shared_ptr<GameShape>& rock)
             velocity += gravityPull(*other, shape.getPosX(), shape.getPosY());
         }
     }
-    velocity += capturePull(QPointF(shape.getPosX(), shape.getPosY()));
+    if (!shape.isLeavingShip()) {
+        velocity += capturePull(QPointF(shape.getPosX(), shape.getPosY()));
+    }
     shape.setVelocity(velocity);
 
     const double speed = std::hypot(velocity.x(), velocity.y());
@@ -523,13 +528,23 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
         }
     }
     const auto& ship = m_shipModel->shipGameShape();
+    if (rock->isLeavingShip()) {
+        // Clear of the ship once it's out of the capture field's reach (and
+        // not touching it, e.g. if the ship is chasing it)
+        const double distance = std::hypot(
+            rock->getPosX() - m_shipModel->x(), rock->getPosY() - m_shipModel->y());
+        if (distance > CAPTURE_FAR && !rock->intersectCheck(ship)) {
+            rock->setLeavingShip(false);
+        }
+        return false;
+    }
     if (ship->isVisible() && rock->intersectCheck(ship)) {
         const QPointF position(rock->getPosX(), rock->getPosY());
         if (captureActive() && inCaptureAngle(position)) {
-            // Taken on board
+            // Taken on board, as ballast
             rock->setIsActive(false);
             rock->setVisible(false);
-            ++m_capturedRicochets;
+            m_ballast.push_back(rock);
             m_ricochetHits.push_back({ RicochetHit::Target::Captured, position });
         } else {
             ricochetHitsShip(rock);
@@ -606,7 +621,37 @@ int GameModel::captureTicks() const
 
 int GameModel::capturedRicochets() const
 {
-    return m_capturedRicochets;
+    return static_cast<int>(m_ballast.size());
+}
+
+bool GameModel::fireBallast()
+{
+    const auto& ship = *m_shipModel;
+    if (m_gameState != GameState::Running || m_ballast.empty()
+        || !ship.shipGameShape()->isVisible()) {
+        return false;
+    }
+    const auto& rock = m_ballast.back();
+    // Just clear of the ship's nose
+    double radius = 0.0;
+    for (const auto& line : rock->getVec()) {
+        radius = std::max({ radius, std::hypot(line.x0, line.y0), std::hypot(line.x1, line.y1) });
+    }
+    const QPointF forward(-utils::sine(ship.rotation()), -utils::cosine(ship.rotation()));
+    const QPointF position
+        = QPointF(ship.x(), ship.y()) + forward * (CAPTURE_NEAR + radius + FIRE_CLEARANCE);
+    const QPointF previous(rock->getPosX(), rock->getPosY());
+    rock->setPos(position.x(), position.y());
+    if (touchesWall(*rock)) {
+        rock->setPos(previous.x(), previous.y());
+        return false;
+    }
+    rock->setVelocity(forward * FIRE_SPEED);
+    rock->setLeavingShip(true);
+    rock->setIsActive(true);
+    rock->setVisible(true);
+    m_ballast.pop_back();
+    return true;
 }
 
 void GameModel::ricochetHitsShip(const std::shared_ptr<GameShape>& rock)

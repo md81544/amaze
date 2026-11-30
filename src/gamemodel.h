@@ -41,6 +41,9 @@ constexpr double CAPTURE_HALF_ANGLE = 30.0;
 constexpr double CAPTURE_NEAR = 20.0;
 constexpr double CAPTURE_FAR = CAPTURE_NEAR + 39.0;
 
+// Ballast (captured ricochets) is fired at this speed, in units per tick
+constexpr double FIRE_SPEED = 2.0;
+
 enum class GameState {
     GetReady, // level loaded, about to start
     Running, // normal operation
@@ -158,8 +161,12 @@ public:
     double captureCharge() const;
     // How many ticks it's been on for, in all (for animating it)
     int captureTicks() const;
-    // How many ricochets the ship has captured
+    // How many ricochets the ship has captured and not yet fired (its ballast)
     int capturedRicochets() const;
+    // Fires a ricochet the ship has captured, if it has any, from its nose at
+    // FIRE_SPEED in the direction it's pointing. Returns false if it has
+    // none, or there's no room for it (a wall in the way).
+    bool fireBallast();
 private:
     std::string m_dataPath { "" };
 
@@ -209,7 +216,8 @@ private:
     bool m_captureOn { false };
     int m_captureTicks { 0 };
     double m_captureCharge { 1.0 };
-    int m_capturedRicochets { 0 };
+    // Captured ricochets (hidden and inactive), last captured last
+    std::vector<std::shared_ptr<GameShape>> m_ballast;
     // As shipContact(), for a shape touching walls (only)
     std::optional<Shape::Contact> wallContact(const GameShape& shape) const;
     bool touchesWall(const GameShape& shape) const;

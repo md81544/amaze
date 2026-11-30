@@ -39,6 +39,9 @@ constexpr double SCRAPE_RUMBLE_FULL_SPEED = 3.0;
 constexpr uint32_t SCRAPE_RUMBLE_MS = 200;
 // Rumble when a ricochet hits the ship (and it survives)
 constexpr uint32_t RICOCHET_RUMBLE_MS = 300;
+// A short kick when ballast is fired
+constexpr uint16_t FIRE_RUMBLE_INTENSITY = 0x8000;
+constexpr uint32_t FIRE_RUMBLE_MS = 80;
 // Short rumble when the rumble intensity is changed in the menu, so the new
 // strength can be felt
 constexpr uint16_t RUMBLE_PREVIEW_INTENSITY = 0xC000;
@@ -158,6 +161,16 @@ void Controller::registerControlHandlers()
             startPlayIfReady();
         }
         m_gameModel.setCaptureHeld(isKeyDown);
+    });
+
+    // Fire ballast
+    m_shell.registerControlHandler(KeyControls::FIRE, [&](const bool isKeyDown, const float) {
+        if (isKeyDown) {
+            startPlayIfReady();
+            if (m_gameModel.fireBallast()) {
+                m_shell.rumble(FIRE_RUMBLE_INTENSITY, FIRE_RUMBLE_INTENSITY, FIRE_RUMBLE_MS);
+            }
+        }
     });
 
     // Menu

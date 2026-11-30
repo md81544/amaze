@@ -125,6 +125,8 @@ private:
     // Whether the capture field's key (Z) is held, or the left trigger pulled
     bool m_captureKeyHeld { false };
     bool m_leftTriggerPulled { false };
+    // Whether the right trigger (fire) is pulled
+    bool m_rightTriggerPulled { false };
     bool m_shiftHeld { false };
     bool m_cursorVisible { false };
     // In full screen (while we're the active application) the cursor is also

@@ -284,6 +284,16 @@ bool GameShape::ageOneTick()
     return *m_ticksToLive == 0;
 }
 
+void GameShape::setLeavingShip(bool value)
+{
+    m_leavingShip = value;
+}
+
+bool GameShape::isLeavingShip() const
+{
+    return m_leavingShip;
+}
+
 void GameShape::implode()
 {
     if (m_implosionTicks > 0 || !m_isActive) {

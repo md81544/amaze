@@ -369,6 +369,11 @@ void GameShell::processGameKeyEvent(const GameInputEvent& event, bool paused)
                     m_controlHandlers[KeyControls::CAPTURE](true, 0.f);
                 }
                 break;
+            case Qt::Key_X:
+                if (!paused) {
+                    m_controlHandlers[KeyControls::FIRE](true, 0.f);
+                }
+                break;
             case Qt::Key_F:
                 toggleFullScreen();
                 break;
@@ -517,6 +522,17 @@ void GameShell::processGamepadForGame()
                     } else if (m_leftTriggerPulled && trigger < TRIGGER_RELEASED) {
                         m_leftTriggerPulled = false;
                         m_controlHandlers[KeyControls::CAPTURE](false, 0.f);
+                    }
+
+                    // Right trigger fires ballast, once each time it's pulled
+                    // past halfway
+                    float fireTrigger = evt.analogue.rightTrigger;
+                    if (!m_rightTriggerPulled && fireTrigger > TRIGGER_PULLED) {
+                        m_rightTriggerPulled = true;
+                        m_gamepadInUse = true;
+                        m_controlHandlers[KeyControls::FIRE](true, fireTrigger);
+                    } else if (m_rightTriggerPulled && fireTrigger < TRIGGER_RELEASED) {
+                        m_rightTriggerPulled = false;
                     }
                     break;
                 }
