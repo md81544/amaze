@@ -2,9 +2,6 @@
   exit, as only ricochets can break them now: levels 4 and 6-13 (and the test
   levels 97-99). Level 5's breakable can be got round.
 
-* "Enemies" (in the game context, some form of rock ejector) which periodically
-  fire ricochets, and which can be destroyed by firing ballast at them.
-
 * Add a help screen, explaining the controls (keyboard and gamepad, including
   the capture field: 'z' or the left trigger, and firing ballast: 'x' or the
   right trigger) and the status panel's readings (e.g. the capture field's

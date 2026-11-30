@@ -1,4 +1,5 @@
 #include "gamemodel.h"
+#include "appearance.h"
 #include "levelfile.h"
 #include "log.h"
 
@@ -45,6 +46,16 @@ constexpr double RICOCHET_DAMAGE_MAX = 1.0;
 // knocks the ship: 0 would be like hitting a wall at the same speed
 constexpr double RICOCHET_INVERSE_MASS = 2.0;
 
+// Ricochets ejected by ejectors (see eject()) are rocks with this many
+// corners, each this far from the centre, give or take this proportion
+constexpr int EJECTED_ROCK_CORNERS = 6;
+constexpr double EJECTED_ROCK_RADIUS = 7.0;
+constexpr double EJECTED_ROCK_ROUGHNESS = 0.25;
+// They start this far clear of the ejector, and can't hit it (see
+// ricochetHit()) until their bounding circles are this far apart
+constexpr double EJECT_CLEARANCE = 2.0;
+constexpr double EJECTED_CLEAR_DISTANCE = 10.0;
+
 // Fired ballast (see fireBallast()) starts this far clear of the ship's nose
 constexpr double FIRE_CLEARANCE = 2.0;
 
@@ -85,6 +96,39 @@ constexpr int DEBRIS_PREWARM_TICKS = 1200;
 
 // What the ship bounces off. (Ricochets aren't obstacles: they implode when
 // they hit the ship, knocking it; see GameModel::ricochetHitsShip().)
+// How far a shape's lines reach from its centre (its position)
+double shapeRadius(const GameShape& shape)
+{
+    double radius = 0.0;
+    for (const auto& line : shape.getVec()) {
+        radius = std::max({ radius, std::hypot(line.x0, line.y0), std::hypot(line.x1, line.y1) });
+    }
+    return radius;
+}
+
+// A small rock, of random shape, for an ejector to eject, centred on (0, 0)
+std::shared_ptr<GameShape> newEjectedRock()
+{
+    auto rock = std::make_shared<GameShape>();
+    rock->setGameShapeType(GameShapeType::SPECIAL);
+    rock->setName("ejected");
+    const auto& look = appearance::RICOCHET;
+    std::vector<QPointF> points;
+    for (int i = 0; i < EJECTED_ROCK_CORNERS; ++i) {
+        const double angle = 2.0 * std::numbers::pi * (i + utils::rnd(0.5)) / EJECTED_ROCK_CORNERS;
+        const double radius
+            = EJECTED_ROCK_RADIUS * (1.0 - EJECTED_ROCK_ROUGHNESS + utils::rnd(2.0 * EJECTED_ROCK_ROUGHNESS));
+        points.emplace_back(radius * std::cos(angle), radius * std::sin(angle));
+    }
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        const QPointF& a = points[i];
+        const QPointF& b = points[(i + 1) % points.size()];
+        rock->addShapeLine(
+            { a.x(), a.y(), b.x(), b.y(), look.r, look.g, look.b, 255, static_cast<int>(look.thickness) });
+    }
+    return rock;
+}
+
 bool isObstacle(const GameShape& shape)
 {
     const GameShapeType type = shape.getGameShapeType();
@@ -537,6 +581,24 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
             return true;
         }
     }
+    if (const GameShape* ejector = rock->leavingEjector()) {
+        // Clear of the ejector which ejected it once they're well apart
+        const double distance
+            = std::hypot(rock->getPosX() - ejector->getPosX(), rock->getPosY() - ejector->getPosY());
+        if (distance > shapeRadius(*ejector) + shapeRadius(*rock) + EJECTED_CLEAR_DISTANCE) {
+            rock->setLeavingEjector(nullptr);
+        }
+    }
+    for (const auto& obj : m_allDynamicGameShapes) {
+        if (obj->IsActive() && obj != rock && obj->getEjector().has_value()
+            && obj.get() != rock->leavingEjector() && rock->intersectCheck(obj)) {
+            obj->implode();
+            rock->implode();
+            m_ricochetHits.push_back(
+                { RicochetHit::Target::Ejector, { obj->getPosX(), obj->getPosY() } });
+            return true;
+        }
+    }
     const auto& ship = m_shipModel->shipGameShape();
     if (rock->isLeavingShip()) {
         // Clear of the ship once it's out of the capture field's reach (and
@@ -641,6 +703,39 @@ int GameModel::captureTicks() const
     return m_captureTicks;
 }
 
+void GameModel::eject(const std::shared_ptr<GameShape>& ejector)
+{
+    const auto& settings = *ejector->getEjector();
+    auto rock = newEjectedRock();
+    // Its direction turns with the ejector, which turns clockwise
+    const double angle = (settings.angle - ejector->getTotalRotation()) * std::numbers::pi / 180.0;
+    const QPointF direction(-std::sin(angle), -std::cos(angle));
+    const QPointF position = QPointF(ejector->getPosX(), ejector->getPosY())
+        + direction * (shapeRadius(*ejector) + shapeRadius(*rock) + EJECT_CLEARANCE);
+    rock->setPos(position.x(), position.y());
+    if (touchesWall(*rock)) {
+        return;
+    }
+    rock->setRicochet(direction * settings.speed, settings.ticksToLive);
+    rock->setLeavingEjector(ejector.get());
+    rock->setEjected(true);
+    addShapeBelowShip(std::move(rock));
+}
+
+void GameModel::addShapeBelowShip(std::shared_ptr<GameShape> shape)
+{
+    auto ship = std::ranges::find(m_allDynamicGameShapes, m_shipModel->shipGameShape());
+    m_allDynamicGameShapes.insert(ship, std::move(shape));
+}
+
+void GameModel::removeFinishedEjectedRicochets()
+{
+    std::erase_if(m_allDynamicGameShapes, [&](const std::shared_ptr<GameShape>& shape) {
+        return shape->isEjected() && !shape->IsActive() && !shape->isImploding()
+            && std::ranges::find(m_ballast, shape) == m_ballast.end();
+    });
+}
+
 int GameModel::capturedRicochets() const
 {
     return static_cast<int>(m_ballast.size());
@@ -655,10 +750,7 @@ bool GameModel::fireBallast()
     }
     const auto& rock = m_ballast.back();
     // Just clear of the ship's nose
-    double radius = 0.0;
-    for (const auto& line : rock->getVec()) {
-        radius = std::max({ radius, std::hypot(line.x0, line.y0), std::hypot(line.x1, line.y1) });
-    }
+    const double radius = shapeRadius(*rock);
     const QPointF forward(-utils::sine(ship.rotation()), -utils::cosine(ship.rotation()));
     const QPointF position
         = QPointF(ship.x(), ship.y()) + forward * (CAPTURE_NEAR + radius + FIRE_CLEARANCE);
@@ -889,6 +981,8 @@ void GameModel::tick()
         m_captureOn = false;
     }
 
+    // (Ejected ricochets are added after going through the shapes)
+    std::vector<std::shared_ptr<GameShape>> ejecting;
     for (const auto& shape : m_allDynamicGameShapes) {
         shape->tickImplosion();
         if (shape->getGameShapeType() != GameShapeType::SPECIAL || !shape->IsActive()) {
@@ -898,6 +992,9 @@ void GameModel::tick()
             shape->move();
             if (shape->ricochets()) {
                 moveRicochet(shape);
+            }
+            if (shape->IsActive() && shape->ejectionDue()) {
+                ejecting.push_back(shape);
             }
             if (shape->ageOneTick()) {
                 // Its time to live is up
@@ -924,6 +1021,10 @@ void GameModel::tick()
             ship.setDy(ship.dY() - pull.y());
         }
     }
+    for (const auto& ejector : ejecting) {
+        eject(ejector);
+    }
+    removeFinishedEjectedRicochets();
     for (auto& field : m_gravityFields) {
         if (field.shape->IsActive()) {
             tickGravityField(field);

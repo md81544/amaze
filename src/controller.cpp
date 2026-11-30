@@ -477,6 +477,9 @@ void Controller::ricochetHits()
             case RicochetHit::Target::Captured:
                 m_audio.soundPlay("collect");
                 break;
+            case RicochetHit::Target::Ejector:
+                m_audio.soundPlay("breakable");
+                break;
             case RicochetHit::Target::Breakable:
                 m_audio.soundPlay("breakable");
                 m_gameModel.setBreakableExploding(true, hit.position);

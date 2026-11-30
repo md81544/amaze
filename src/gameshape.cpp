@@ -75,6 +75,7 @@ void GameShape::move()
         // GameModel moves it
         if (m_rotationDelta != 0.0f) {
             rotate(m_rotationDelta);
+            m_totalRotation += m_rotationDelta;
         }
         return;
     }
@@ -83,6 +84,7 @@ void GameShape::move()
         moveAlongPath();
         if (m_rotationDelta != 0.0f) {
             rotate(m_rotationDelta);
+            m_totalRotation += m_rotationDelta;
         }
         return;
     }
@@ -103,6 +105,7 @@ void GameShape::move()
 
     if (m_rotationDelta != 0.0f) {
         rotate(m_rotationDelta);
+        m_totalRotation += m_rotationDelta;
     }
 }
 
@@ -282,6 +285,54 @@ bool GameShape::ageOneTick()
         --*m_ticksToLive;
     }
     return *m_ticksToLive == 0;
+}
+
+void GameShape::setEjector(const Ejector& ejector)
+{
+    m_ejector = ejector;
+    m_ticksToEjection = ejector.periodTicks;
+}
+
+const std::optional<GameShape::Ejector>& GameShape::getEjector() const
+{
+    return m_ejector;
+}
+
+bool GameShape::ejectionDue()
+{
+    if (!m_ejector.has_value()) {
+        return false;
+    }
+    if (--m_ticksToEjection > 0) {
+        return false;
+    }
+    m_ticksToEjection = m_ejector->periodTicks;
+    return true;
+}
+
+double GameShape::getTotalRotation() const
+{
+    return m_totalRotation;
+}
+
+void GameShape::setLeavingEjector(const GameShape* ejector)
+{
+    m_leavingEjector = ejector;
+}
+
+const GameShape* GameShape::leavingEjector() const
+{
+    return m_leavingEjector;
+}
+
+void GameShape::setEjected(bool value)
+{
+    m_ejected = value;
+}
+
+bool GameShape::isEjected() const
+{
+    return m_ejected;
 }
 
 void GameShape::setLeavingShip(bool value)

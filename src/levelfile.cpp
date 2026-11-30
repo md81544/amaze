@@ -1,4 +1,5 @@
 #include "levelfile.h"
+#include "appearance.h"
 #include "exceptions.h"
 #include "gamemodel.h" // TICKS_PER_SECOND
 #include "levelformat.h"
@@ -31,21 +32,7 @@ void addObject(LevelData& level, std::unique_ptr<GameShape>& obj)
 // LEVEL_FORMAT.md.
 // ---------------------------------------------------------------------------
 
-struct Appearance {
-    uint8_t r;
-    uint8_t g;
-    uint8_t b;
-    double thickness; // default
-};
-constexpr Appearance WALL { 255, 0, 0, mgo::levelformat::DEFAULT_WALL_THICKNESS };
-constexpr Appearance BREAKABLE { 255, 150, 50, mgo::levelformat::DEFAULT_BREAKABLE_THICKNESS };
-// Slightly lighter than the background grid (see GameModel::initialise())
-constexpr Appearance DECORATION { 0, 90, 0, mgo::levelformat::DEFAULT_DECORATION_THICKNESS };
-constexpr Appearance SPECIAL { 255, 172, 163, mgo::levelformat::DEFAULT_SPECIAL_OBJECT_THICKNESS };
-// Special objects which ricochet around (e.g. rocks)
-constexpr Appearance RICOCHET { 200, 170, 120, mgo::levelformat::DEFAULT_SPECIAL_OBJECT_THICKNESS };
-constexpr Appearance EXIT { 52, 213, 235, mgo::levelformat::DEFAULT_EXIT_THICKNESS };
-constexpr Appearance FUEL { 255, 255, 0, mgo::levelformat::DEFAULT_FUEL_THICKNESS };
+using namespace appearance;
 
 std::unique_ptr<GameShape> newShape(GameShapeType type, const std::string& name)
 {
@@ -170,7 +157,24 @@ LevelData readJsonLevel(const std::string& contents)
             }
             special->setRicochet(velocity, ticksToLive);
         }
-        addLines(*special, m.lines, m.ricochet.has_value() ? RICOCHET : SPECIAL);
+        if (m.ejector.has_value()) {
+            std::optional<int> ticksToLive;
+            if (m.ejector->timeToLive > 0) {
+                ticksToLive = std::max(
+                    1, static_cast<int>(std::lround(m.ejector->timeToLive * TICKS_PER_SECOND)));
+            }
+            special->setEjector(
+                { m.ejector->angle,
+                  m.ejector->speed,
+                  std::max(1, static_cast<int>(std::lround(m.ejector->period * TICKS_PER_SECOND))),
+                  ticksToLive });
+        }
+        addLines(
+            *special,
+            m.lines,
+            m.ricochet.has_value()     ? RICOCHET
+                : m.ejector.has_value() ? EJECTOR
+                                        : SPECIAL);
         addObject(level, special); // makes its lines relative to its centre
     }
     return level;

@@ -76,6 +76,29 @@ public:
     void setVelocity(QPointF velocity);
     // Counts down its time to live, if it has one; returns true once it's expired
     bool ageOneTick();
+    // Machinery which ejects ricochets (see LEVEL_FORMAT.md), which GameModel
+    // does. The angle is degrees anticlockwise from up, relative to the
+    // shape's starting orientation.
+    struct Ejector {
+        double angle { 0.0 };
+        double speed { 0.0 }; // of the ricochets, in units per tick
+        int periodTicks { 1 };
+        std::optional<int> ticksToLive; // of the ricochets
+    };
+    void setEjector(const Ejector& ejector);
+    const std::optional<Ejector>& getEjector() const;
+    // Counts down to the next ejection; returns true when it's time for one
+    bool ejectionDue();
+    // How far it has turned by spinning, in degrees clockwise
+    double getTotalRotation() const;
+    // A ricochet which an ejector has just ejected, until it's clear of it:
+    // meanwhile it can't hit the ejector
+    void setLeavingEjector(const GameShape* ejector);
+    const GameShape* leavingEjector() const;
+    // A ricochet made by an ejector (rather than being part of the level),
+    // which GameModel removes once it's finished with
+    void setEjected(bool value);
+    bool isEjected() const;
     // A ricochet which has just been fired from the ship, until it's clear of
     // it: meanwhile the ship can't hit or capture it, nor the capture field pull it
     void setLeavingShip(bool value);
@@ -127,6 +150,11 @@ private:
     QPointF m_velocity;
     std::optional<int> m_ticksToLive;
     bool m_leavingShip { false };
+    std::optional<Ejector> m_ejector;
+    int m_ticksToEjection { 0 };
+    double m_totalRotation { 0.0 };
+    const GameShape* m_leavingEjector { nullptr };
+    bool m_ejected { false };
     bool m_caught { false };
     // Ticks left of its implosion (0 if it isn't imploding), and how each of
     // its pieces (one for each line) is moving

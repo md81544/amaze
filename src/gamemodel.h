@@ -76,7 +76,8 @@ struct RicochetHit {
     enum class Target {
         Breakable, // which it broke
         Ship, // which it damaged and knocked
-        Captured // by the ship's capture field
+        Captured, // by the ship's capture field
+        Ejector // which it destroyed
     };
     Target target;
     QPointF position; // the ricochet's
@@ -207,6 +208,13 @@ private:
     // makes it implode, doing whatever damage it does
     bool ricochetHit(const std::shared_ptr<GameShape>& shape);
     void ricochetHitsShip(const std::shared_ptr<GameShape>& shape);
+    // Ejects a ricochet from the ejector (see GameShape::setEjector()), unless
+    // a wall's in the way
+    void eject(const std::shared_ptr<GameShape>& ejector);
+    // Adds a shape to those drawn, under the ship (and its flames etc.)
+    void addShapeBelowShip(std::shared_ptr<GameShape> shape);
+    // Removes ricochets made by ejectors which have finished (and aren't ballast)
+    void removeFinishedEjectedRicochets();
     // Whether a point is within the capture field's angle of the ship's direction
     bool inCaptureAngle(QPointF point) const;
     // The velocity of a ricochet at the point after a tick in the capture

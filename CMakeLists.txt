@@ -159,6 +159,7 @@ if(Catch2_FOUND)
         tests/path_tests.cpp
         tests/ricochet_tests.cpp
         tests/capture_tests.cpp
+        tests/ejector_tests.cpp
         tests/levelprogress_tests.cpp
         src/gamemodel.cpp
         src/gameshape.cpp
