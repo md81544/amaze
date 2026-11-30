@@ -201,14 +201,20 @@ TEST_CASE("A ricocheting object implodes when its time to live is up")
     CHECK_FALSE(rock->IsActive());
     CHECK(rock->isImploding());
     CHECK(rock->isVisible());
-    // It stops where it was, shrinking
+    // It breaks into pieces (two for each of its four lines), which fly
+    // apart, fading
+    CHECK(rock->getVec().size() == 8);
     const double y = rock->getPosY();
     const double size = extent(*rock);
     for (int tick = 0; tick < 10; ++tick) {
         level.model().tick();
     }
     CHECK(rock->getPosY() == y);
-    CHECK(extent(*rock) < size / 2);
+    CHECK(extent(*rock) > size + 2);
+    for (const auto& piece : rock->getVec()) {
+        CHECK(piece.a < 255);
+        CHECK(piece.a > 0);
+    }
     CHECK(rock->isVisible());
     for (int tick = 0; tick < TICKS_PER_SECOND; ++tick) {
         level.model().tick();
@@ -243,7 +249,10 @@ TEST_CASE("A ricocheting object breaks a breakable, and implodes")
     }
     CHECK_FALSE(breakable->IsActive());
     CHECK_FALSE(rock->IsActive());
-    // It hit after about 45 ticks, so it's finished imploding
+    // Its implosion soon finishes
+    for (int tick = 0; tick < 100; ++tick) {
+        level.model().tick();
+    }
     CHECK_FALSE(rock->isImploding());
     CHECK_FALSE(rock->isVisible());
     CHECK(rock->getPosX() < 300);

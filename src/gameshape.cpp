@@ -1,19 +1,32 @@
 #include "gameshape.h"
 
+#include "utils.h"
+
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace marengo {
 namespace amaze {
 
 namespace {
 
-// An implosion (see GameShape::implode()) lasts this many ticks (a quarter of
-// a second), during which the shape spins faster and faster, shrinking by
-// this factor each tick and turning white
-constexpr int IMPLOSION_TICKS = 30;
-constexpr double IMPLOSION_SHRINK = 0.88;
-constexpr double IMPLOSION_MAX_SPIN = 24.0; // degrees per tick
+// An implosion (see GameShape::implode()) lasts this many ticks, during which
+// the shape's pieces fly apart and fade away
+constexpr int IMPLOSION_TICKS = 45;
+// Each line breaks into this many pieces
+constexpr int IMPLOSION_PIECES_PER_LINE = 2;
+// The pieces fly outwards at a random speed between these (units per tick),
+// carrying on with some of the shape's own velocity, and slow by this factor
+// each tick
+constexpr double IMPLOSION_MIN_SPEED = 0.3;
+constexpr double IMPLOSION_MAX_SPEED = 0.9;
+constexpr double IMPLOSION_MOMENTUM_KEPT = 0.3;
+constexpr double IMPLOSION_DRAG = 0.95;
+// Each piece tumbles at up to this many degrees per tick, either way, and
+// shrinks by this factor each tick
+constexpr double IMPLOSION_MAX_SPIN = 12.0;
+constexpr double IMPLOSION_SHRINK = 0.98;
 
 } // namespace
 
@@ -278,9 +291,39 @@ void GameShape::implode()
     }
     setIsActive(false);
     m_implosionTicks = IMPLOSION_TICKS;
-    if (!m_shapeLines.empty()) {
-        m_colourBeforeImplosion = m_shapeLines.front();
+
+    // Break each line into pieces, each flying out from the centre (the
+    // shape's lines are relative to it), in thinner lines than the whole
+    std::vector<ShapeLine> pieces;
+    m_fragments.clear();
+    for (const ShapeLine& line : m_shapeLines) {
+        for (int i = 0; i < IMPLOSION_PIECES_PER_LINE; ++i) {
+            const double from = static_cast<double>(i) / IMPLOSION_PIECES_PER_LINE;
+            const double to = static_cast<double>(i + 1) / IMPLOSION_PIECES_PER_LINE;
+            ShapeLine piece = line;
+            piece.x0 = line.x0 + (line.x1 - line.x0) * from;
+            piece.y0 = line.y0 + (line.y1 - line.y0) * from;
+            piece.x1 = line.x0 + (line.x1 - line.x0) * to;
+            piece.y1 = line.y0 + (line.y1 - line.y0) * to;
+            piece.lineThickness = std::max(2, line.lineThickness / 2);
+            pieces.push_back(piece);
+
+            QPointF outwards((piece.x0 + piece.x1) / 2, (piece.y0 + piece.y1) / 2);
+            const double distance = std::hypot(outwards.x(), outwards.y());
+            if (distance > 1e-9) {
+                outwards /= distance;
+            } else {
+                const double angle = utils::rnd(2.0 * std::numbers::pi);
+                outwards = QPointF(std::cos(angle), std::sin(angle));
+            }
+            const double speed = IMPLOSION_MIN_SPEED
+                + utils::rnd(IMPLOSION_MAX_SPEED - IMPLOSION_MIN_SPEED);
+            m_fragments.push_back(
+                { outwards * speed + m_velocity * IMPLOSION_MOMENTUM_KEPT,
+                  utils::rnd(2.0 * IMPLOSION_MAX_SPIN) - IMPLOSION_MAX_SPIN });
+        }
     }
+    m_shapeLines = std::move(pieces);
 }
 
 bool GameShape::isImploding() const
@@ -298,15 +341,27 @@ void GameShape::tickImplosion()
         setVisible(false);
         return;
     }
-    // How far through the implosion it is, from 0 to 1
-    const double progress = 1.0 - static_cast<double>(m_implosionTicks) / IMPLOSION_TICKS;
-    resize(IMPLOSION_SHRINK);
-    rotate(IMPLOSION_MAX_SPIN * progress);
-    const auto& c = m_colourBeforeImplosion;
-    auto towardsWhite = [progress](uint8_t value) {
-        return static_cast<uint8_t>(std::lround(value + (255 - value) * progress));
-    };
-    recolour(towardsWhite(c.r), towardsWhite(c.g), towardsWhite(c.b), 255);
+    // Fading out, slowly at first
+    const double remaining = static_cast<double>(m_implosionTicks) / IMPLOSION_TICKS;
+    const auto alpha = static_cast<uint8_t>(std::lround(255 * std::sqrt(remaining)));
+    for (std::size_t i = 0; i < m_shapeLines.size() && i < m_fragments.size(); ++i) {
+        ShapeLine& line = m_shapeLines[i];
+        Fragment& fragment = m_fragments[i];
+        // Turn and shrink it about its middle, and move it on
+        const QPointF middle((line.x0 + line.x1) / 2, (line.y0 + line.y1) / 2);
+        const double radians = fragment.spin * std::numbers::pi / 180.0;
+        const double c = std::cos(radians) * IMPLOSION_SHRINK;
+        const double s = std::sin(radians) * IMPLOSION_SHRINK;
+        const QPointF half((line.x1 - line.x0) / 2, (line.y1 - line.y0) / 2);
+        const QPointF turned(half.x() * c - half.y() * s, half.x() * s + half.y() * c);
+        const QPointF newMiddle = middle + fragment.velocity;
+        line.x0 = newMiddle.x() - turned.x();
+        line.y0 = newMiddle.y() - turned.y();
+        line.x1 = newMiddle.x() + turned.x();
+        line.y1 = newMiddle.y() + turned.y();
+        line.a = alpha;
+        fragment.velocity *= IMPLOSION_DRAG;
+    }
 }
 
 float GameShape::getPulsateAmount() const

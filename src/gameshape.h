@@ -77,7 +77,8 @@ public:
     // Counts down its time to live, if it has one; returns true once it's expired
     bool ageOneTick();
     // A ricochet implodes when it hits something, or its time is up: it stops
-    // colliding (and moving) at once, but takes a moment to disappear
+    // colliding at once, and breaks apart, its pieces flying off and fading
+    // away over a moment
     void implode();
     bool isImploding() const;
     // Advances the implosion by one tick, hiding the shape at the end of it
@@ -118,10 +119,14 @@ private:
     bool m_ricochets { false };
     QPointF m_velocity;
     std::optional<int> m_ticksToLive;
-    // Ticks left of its implosion (0 if it isn't imploding), and its colour
-    // when it started
+    // Ticks left of its implosion (0 if it isn't imploding), and how each of
+    // its pieces (one for each line) is moving
     int m_implosionTicks { 0 };
-    ShapeLine m_colourBeforeImplosion {};
+    struct Fragment {
+        QPointF velocity; // units per tick
+        double spin { 0.0 }; // degrees per tick, about its own middle
+    };
+    std::vector<Fragment> m_fragments;
 };
 
 } // namespace amaze

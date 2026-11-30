@@ -590,7 +590,10 @@ void View::drawShape(QPainter& painter, const QTransform& arenaTransform, const 
         // The pen is applied after mapping to the canvas, so line widths
         // aren't affected by the shape's or view's scaling
         painter.setPen(QPen(
-            QColor(r, g, b), sl.lineThickness * LINE_THICKNESS_SCALE, Qt::SolidLine, Qt::RoundCap));
+            QColor(r, g, b, sl.a),
+            sl.lineThickness * LINE_THICKNESS_SCALE,
+            Qt::SolidLine,
+            Qt::RoundCap));
         painter.drawLine(transform.map(QLineF(sl.x0, sl.y0, sl.x1, sl.y1)));
     }
 }
