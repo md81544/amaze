@@ -469,3 +469,19 @@ TEST_CASE("The capture field lets go of a ricochet when it's switched off")
     CHECK_FALSE(rock->isCaught());
 }
 
+
+TEST_CASE("A captured ricochet loses its time to live, so lasts for ever once fired")
+{
+    // A rock with a second to live, which the ship captures straight away
+    TestLevel test(std::format(
+        R"({{ "formatVersion": 2, "ship": {{ "x": 500, "y": 500 }},
+          "specialObjects": [ {{
+            "lines": [ {{ "points": [[495, 450], [505, 450], [505, 460], [495, 460]], "closed": true }} ],
+            "ricochet": {{ "angle": 180, "speed": 1, "timeToLive": 1 }}, "name": "rock" }} ] }})"));
+    captureRock(test);
+    REQUIRE(test.model().fireBallast());
+    auto rock = test.shape("rock");
+    test.ticks(3 * TICKS_PER_SECOND);
+    CHECK(rock->IsActive());
+    CHECK_FALSE(rock->isImploding());
+}

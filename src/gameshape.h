@@ -76,6 +76,8 @@ public:
     void setVelocity(QPointF velocity);
     // Counts down its time to live, if it has one; returns true once it's expired
     bool ageOneTick();
+    // So that it lasts for ever (e.g. once the ship has captured it)
+    void clearTimeToLive();
     // Machinery which ejects ricochets (see LEVEL_FORMAT.md), which GameModel
     // does. The angle is degrees anticlockwise from up, relative to the
     // shape's starting orientation.

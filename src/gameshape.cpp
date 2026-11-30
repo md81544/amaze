@@ -276,6 +276,11 @@ void GameShape::setVelocity(QPointF velocity)
     m_velocity = velocity;
 }
 
+void GameShape::clearTimeToLive()
+{
+    m_ticksToLive = std::nullopt;
+}
+
 bool GameShape::ageOneTick()
 {
     if (!m_ticksToLive.has_value()) {

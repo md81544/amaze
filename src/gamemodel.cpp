@@ -613,9 +613,11 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
     if (ship->isVisible() && rock->intersectCheck(ship)) {
         const QPointF position(rock->getPosX(), rock->getPosY());
         if (captureActive() && (inCaptureAngle(position) || rock->isCaught())) {
-            // Taken on board, as ballast
+            // Taken on board, as ballast, which lasts until it's fired and
+            // hits something
             rock->setIsActive(false);
             rock->setVisible(false);
+            rock->clearTimeToLive();
             m_ballast.push_back(rock);
             m_ricochetHits.push_back({ RicochetHit::Target::Captured, position });
         } else {
