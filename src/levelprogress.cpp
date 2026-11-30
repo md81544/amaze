@@ -9,10 +9,12 @@ LevelProgress::LevelProgress(
     std::vector<std::string> levels,
     std::vector<std::string> completed,
     std::optional<double> carriedShield,
+    std::optional<int> carriedBallast,
     bool allCompleted)
     : m_levels(std::move(levels))
     , m_completed(std::move(completed))
     , m_carriedShield(carriedShield)
+    , m_carriedBallast(carriedBallast)
     , m_allCompleted(allCompleted)
 {
 }
@@ -62,13 +64,22 @@ double LevelProgress::startingShield(const std::string& level) const
     return m_carriedShield.value_or(1.0);
 }
 
-bool LevelProgress::complete(const std::string& level, double shieldLeft)
+int LevelProgress::startingBallast(const std::string& level) const
+{
+    if (!isListed(level) || isCompleted(level)) {
+        return 0;
+    }
+    return m_carriedBallast.value_or(0);
+}
+
+bool LevelProgress::complete(const std::string& level, double shieldLeft, int ballastLeft)
 {
     if (!isListed(level) || isCompleted(level)) {
         return false;
     }
     m_completed.push_back(level);
     m_carriedShield = std::clamp(shieldLeft, 0.0, 1.0);
+    m_carriedBallast = std::max(ballastLeft, 0);
     return true;
 }
 
@@ -80,6 +91,11 @@ const std::vector<std::string>& LevelProgress::completedLevels() const
 std::optional<double> LevelProgress::carriedShield() const
 {
     return m_carriedShield;
+}
+
+std::optional<int> LevelProgress::carriedBallast() const
+{
+    return m_carriedBallast;
 }
 
 } // namespace amaze

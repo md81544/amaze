@@ -28,11 +28,14 @@ public:
     void setRumbleIntensityPercent(int value);
 
     // File names (without directories) of the levels completed, and the
-    // shield left after the last new level was completed: see LevelProgress
+    // shield and ballast left after the last new level was completed: see
+    // LevelProgress
     std::vector<std::string> completedLevels() const;
     void setCompletedLevels(const std::vector<std::string>& value);
     std::optional<double> carriedShield() const;
     void setCarriedShield(std::optional<double> value);
+    std::optional<int> carriedBallast() const;
+    void setCarriedBallast(std::optional<int> value);
 
     // Full path of the level file last played
     std::optional<std::string> lastLevelFile() const;

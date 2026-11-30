@@ -97,8 +97,9 @@ public:
     // meanwhile it can't hit the ejector
     void setLeavingEjector(const GameShape* ejector);
     const GameShape* leavingEjector() const;
-    // A ricochet made by an ejector (rather than being part of the level),
-    // which GameModel removes once it's finished with
+    // A ricochet made during play, by an ejector (or as ballast the ship
+    // starts with), rather than being part of the level, which GameModel
+    // removes once it's finished with
     void setEjected(bool value);
     bool isEjected() const;
     // A ricochet which has just been fired from the ship, until it's clear of

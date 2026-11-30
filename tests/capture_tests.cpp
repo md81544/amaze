@@ -23,6 +23,7 @@ using marengo::amaze::GameModel;
 using marengo::amaze::FIRE_SPEED;
 using marengo::amaze::GameShape;
 using marengo::amaze::GameState;
+using marengo::amaze::MAX_BALLAST;
 using marengo::amaze::RicochetHit;
 using marengo::amaze::TICKS_PER_SECOND;
 
@@ -484,4 +485,66 @@ TEST_CASE("A captured ricochet loses its time to live, so lasts for ever once fi
     test.ticks(3 * TICKS_PER_SECOND);
     CHECK(rock->IsActive());
     CHECK_FALSE(rock->isImploding());
+}
+
+TEST_CASE("The ship starts with ballast it's given, which it can fire")
+{
+    // (The rock in the level is well out of the way)
+    TestLevel test(level(0, 100, 100, 90, 0));
+    GameModel& model = test.model();
+    model.setBallast(2);
+    CHECK(model.capturedRicochets() == 2);
+    CHECK_FALSE(model.ballastFull());
+    REQUIRE(model.fireBallast());
+    test.ticks(TICKS_PER_SECOND);
+    // Fired up from the ship's nose, and still going
+    std::shared_ptr<GameShape> fired;
+    for (const auto& shape : model.getAllDynamicObjects()) {
+        if (shape->ricochets() && shape->IsActive() && shape->getName() != "rock") {
+            fired = shape;
+        }
+    }
+    REQUIRE(fired);
+    CHECK(fired->isVisible());
+    CHECK(fired->getVelocity().y() == Approx(-FIRE_SPEED));
+    CHECK(fired->getPosY() < 500 - FIRE_SPEED * (TICKS_PER_SECOND - 1));
+    CHECK(model.capturedRicochets() == 1);
+    // Giving it ballast replaces what it has, up to the most it can hold
+    model.setBallast(MAX_BALLAST + 3);
+    CHECK(model.capturedRicochets() == MAX_BALLAST);
+    model.setBallast(0);
+    CHECK(model.capturedRicochets() == 0);
+}
+
+TEST_CASE("The capture field doesn't switch on while the ballast is full")
+{
+    TestLevel test(level(0, 500, 455, 180, 1));
+    GameModel& model = test.model();
+    model.setBallast(MAX_BALLAST);
+    CHECK(model.ballastFull());
+    model.setCaptureHeld(true);
+    CHECK_FALSE(model.captureActive());
+    // So the rock hits the ship
+    const auto hit = runUntilHit(test);
+    REQUIRE(hit.has_value());
+    CHECK(hit->target == RicochetHit::Target::Ship);
+    CHECK(model.capturedRicochets() == MAX_BALLAST);
+    // Once some's fired, it can switch on again
+    model.setCaptureHeld(false);
+    REQUIRE(model.fireBallast());
+    model.setCaptureHeld(true);
+    CHECK(model.captureActive());
+}
+
+TEST_CASE("The capture field switches off when the ballast fills up")
+{
+    TestLevel test(level(0, 500, 455, 180, 1));
+    GameModel& model = test.model();
+    model.setBallast(MAX_BALLAST - 1);
+    model.setCaptureHeld(true);
+    const auto hit = runUntilHit(test);
+    REQUIRE(hit.has_value());
+    CHECK(hit->target == RicochetHit::Target::Captured);
+    CHECK(model.ballastFull());
+    CHECK_FALSE(model.captureActive());
 }

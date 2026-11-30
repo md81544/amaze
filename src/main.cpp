@@ -127,7 +127,11 @@ int main(int argc, char* argv[])
             levels.push_back(std::filesystem::path(fileData.filename).filename().string());
         }
         LevelProgress progress(
-            levels, settings.completedLevels(), settings.carriedShield(), ALL_LEVELS_COMPLETED);
+            levels,
+            settings.completedLevels(),
+            settings.carriedShield(),
+            settings.carriedBallast(),
+            ALL_LEVELS_COMPLETED);
 
         // Level to start with: a level FILE or number from the command line,
         // otherwise the last level played, otherwise the level number from

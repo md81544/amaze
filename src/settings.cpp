@@ -13,6 +13,7 @@ constexpr const char* RUMBLE_INTENSITY = "gamepad/rumbleIntensityPercent";
 constexpr const char* LAST_LEVEL_FILE = "game/lastLevelFile";
 constexpr const char* COMPLETED_LEVELS = "game/completedLevels";
 constexpr const char* CARRIED_SHIELD = "game/carriedShield";
+constexpr const char* CARRIED_BALLAST = "game/carriedBallast";
 constexpr const char* WINDOW_GEOMETRY = "window/geometry";
 constexpr const char* FULL_SCREEN = "window/fullScreen";
 
@@ -86,6 +87,20 @@ void Settings::setCarriedShield(std::optional<double> value)
         m_settings.setValue(CARRIED_SHIELD, *value);
     } else {
         m_settings.remove(CARRIED_SHIELD);
+    }
+}
+
+std::optional<int> Settings::carriedBallast() const
+{
+    return get<int>(CARRIED_BALLAST);
+}
+
+void Settings::setCarriedBallast(std::optional<int> value)
+{
+    if (value.has_value()) {
+        m_settings.setValue(CARRIED_BALLAST, *value);
+    } else {
+        m_settings.remove(CARRIED_BALLAST);
     }
 }
 

@@ -32,7 +32,7 @@ constexpr int TICKS_PER_SECOND = 120;
 
 // The capture field (see GameModel::setCaptureHeld()) can be on for this long
 // from fully charged, and takes this long to recharge from empty
-constexpr double CAPTURE_SECONDS = 0.6;
+constexpr double CAPTURE_SECONDS = 2.0;
 constexpr double CAPTURE_RECHARGE_SECONDS = 8.0;
 // The field is a cone in front of the ship, this many degrees either side of
 // the ship's direction, reaching from its nose out to a ship's length (39
@@ -43,6 +43,8 @@ constexpr double CAPTURE_FAR = CAPTURE_NEAR + 39.0;
 
 // Ballast (captured ricochets) is fired at this speed, in units per tick
 constexpr double FIRE_SPEED = 2.0;
+// The most ballast the ship can hold
+constexpr int MAX_BALLAST = 6;
 
 enum class GameState {
     GetReady, // level loaded, about to start
@@ -155,7 +157,9 @@ public:
     // charge runs down while it's on, lasting CAPTURE_SECONDS from full, and
     // recharges while it's off, taking CAPTURE_RECHARGE_SECONDS from empty.
     // It can be switched on again whenever it has some charge. If it runs
-    // out, it switches off, and needs the control pressing again.
+    // out, it switches off, and needs the control pressing again. Nor does it
+    // switch on while the ship's ballast is full (see MAX_BALLAST), and it
+    // switches off when it fills up.
     void setCaptureHeld(bool held);
     bool captureActive() const;
     // From 1 (fully charged) down to 0 as it's used, and back up as it recharges
@@ -164,6 +168,12 @@ public:
     int captureTicks() const;
     // How many ricochets the ship has captured and not yet fired (its ballast)
     int capturedRicochets() const;
+    // Whether the ship holds MAX_BALLAST, so can't capture any more
+    bool ballastFull() const;
+    // Gives the ship this much ballast (up to MAX_BALLAST), replacing any it
+    // has, e.g. that carried over from the previous level. (They're small
+    // rocks, whatever the ship captured.)
+    void setBallast(int count);
     // Fires a ricochet the ship has captured, if it has any, from its nose at
     // FIRE_SPEED in the direction it's pointing. Returns false if it has
     // none, or there's no room for it (a wall in the way).
@@ -213,7 +223,8 @@ private:
     void eject(const std::shared_ptr<GameShape>& ejector);
     // Adds a shape to those drawn, under the ship (and its flames etc.)
     void addShapeBelowShip(std::shared_ptr<GameShape> shape);
-    // Removes ricochets made by ejectors which have finished (and aren't ballast)
+    // Removes ricochets made during play (see GameShape::isEjected()) which
+    // have finished (and aren't ballast)
     void removeFinishedEjectedRicochets();
     // Whether a point is within the capture field's angle of the ship's direction
     bool inCaptureAngle(QPointF point) const;

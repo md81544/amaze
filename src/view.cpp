@@ -116,6 +116,12 @@ constexpr int INTRO_BACKGROUND_ALPHA = 230;
 
 // The capture field's bar: blue while it's on, and otherwise the usual fill
 const QColor CAPTURE_ACTIVE_BAR_COLOUR(20, 50, 140);
+// Shown flashing instead of the ballast count when the ship can't hold any more
+const char* const BALLAST_FULL_TEXT = "FULL";
+const QColor BALLAST_FULL_COLOUR(230, 30, 30);
+// It flashes on and off once in this many seconds, being on for this fraction
+constexpr double BALLAST_FULL_FLASH_SECONDS = 0.8;
+constexpr double BALLAST_FULL_FLASH_ON = 0.6;
 // The status panel's label for the number of ricochets the ship has captured
 const char* const CAPTURED_LABEL = "Ballast:";
 
@@ -583,9 +589,14 @@ void View::drawStatusPanel(QPainter& painter) const
         READING_LABELS[5],
         charge,
         m_model.captureActive() ? CAPTURE_ACTIVE_BAR_COLOUR : BAR_FILL_COLOUR);
-    row(READING_LABELS[6],
-        QString::number(m_model.capturedRicochets()),
-        PANEL_VALUE_COLOUR);
+    if (m_model.ballastFull()) {
+        const double seconds = std::chrono::duration<double>(now.time_since_epoch()).count();
+        const bool on = std::fmod(seconds, BALLAST_FULL_FLASH_SECONDS)
+            < BALLAST_FULL_FLASH_SECONDS * BALLAST_FULL_FLASH_ON;
+        row(READING_LABELS[6], on ? BALLAST_FULL_TEXT : "", BALLAST_FULL_COLOUR);
+    } else {
+        row(READING_LABELS[6], QString::number(m_model.capturedRicochets()), PANEL_VALUE_COLOUR);
+    }
     divider();
 
     for (const auto& system : SYSTEMS) {

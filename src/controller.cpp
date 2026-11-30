@@ -275,14 +275,19 @@ void Controller::loadLevel(const std::string& filename)
 {
     m_gameModel.levelLoad(filename);
     m_gameModel.setShield(m_progress.startingShield(levelName(filename)));
+    m_gameModel.setBallast(m_progress.startingBallast(levelName(filename)));
     m_settings.setLastLevelFile(m_gameModel.levelFileName());
 }
 
 void Controller::levelCompleted()
 {
-    if (m_progress.complete(levelName(m_gameModel.levelFileName()), m_gameModel.shield())) {
+    if (m_progress.complete(
+            levelName(m_gameModel.levelFileName()),
+            m_gameModel.shield(),
+            m_gameModel.capturedRicochets())) {
         m_settings.setCompletedLevels(m_progress.completedLevels());
         m_settings.setCarriedShield(m_progress.carriedShield());
+        m_settings.setCarriedBallast(m_progress.carriedBallast());
     }
 }
 

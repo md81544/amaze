@@ -106,8 +106,9 @@ double shapeRadius(const GameShape& shape)
     return radius;
 }
 
-// A small rock, of random shape, for an ejector to eject, centred on (0, 0)
-std::shared_ptr<GameShape> newEjectedRock()
+// A small rock, of random shape, for an ejector to eject (or as ballast the
+// ship starts with), centred on (0, 0)
+std::shared_ptr<GameShape> newSmallRock()
 {
     auto rock = std::make_shared<GameShape>();
     rock->setGameShapeType(GameShapeType::SPECIAL);
@@ -620,6 +621,9 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
             rock->clearTimeToLive();
             m_ballast.push_back(rock);
             m_ricochetHits.push_back({ RicochetHit::Target::Captured, position });
+            if (ballastFull()) {
+                m_captureOn = false;
+            }
         } else {
             ricochetHitsShip(rock);
         }
@@ -669,7 +673,7 @@ QPointF GameModel::captureVelocity(QPointF point, QPointF velocity) const
 
 void GameModel::setCaptureHeld(bool held)
 {
-    m_captureOn = held && m_captureCharge > 0.0;
+    m_captureOn = held && m_captureCharge > 0.0 && !ballastFull();
 }
 
 void GameModel::tickCapture()
@@ -708,7 +712,7 @@ int GameModel::captureTicks() const
 void GameModel::eject(const std::shared_ptr<GameShape>& ejector)
 {
     const auto& settings = *ejector->getEjector();
-    auto rock = newEjectedRock();
+    auto rock = newSmallRock();
     // Its direction turns with the ejector, which turns clockwise
     const double angle = (settings.angle - ejector->getTotalRotation()) * std::numbers::pi / 180.0;
     const QPointF direction(-std::sin(angle), -std::cos(angle));
@@ -741,6 +745,29 @@ void GameModel::removeFinishedEjectedRicochets()
 int GameModel::capturedRicochets() const
 {
     return static_cast<int>(m_ballast.size());
+}
+
+bool GameModel::ballastFull() const
+{
+    return capturedRicochets() >= MAX_BALLAST;
+}
+
+void GameModel::setBallast(int count)
+{
+    for (const auto& rock : m_ballast) {
+        std::erase(m_allDynamicGameShapes, rock);
+    }
+    m_ballast.clear();
+    for (int i = 0; i < std::clamp(count, 0, MAX_BALLAST); ++i) {
+        auto rock = newSmallRock();
+        rock->setRicochet({ 0, 0 }, std::nullopt);
+        rock->setIsActive(false);
+        rock->setVisible(false);
+        // (So it's removed once it's fired and finished with)
+        rock->setEjected(true);
+        m_ballast.push_back(rock);
+        addShapeBelowShip(std::move(rock));
+    }
 }
 
 bool GameModel::fireBallast()
