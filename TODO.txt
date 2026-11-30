@@ -1,16 +1,20 @@
-* Make breakable walls only breakable by ship collision, not flames
-    - Will require a certain velocity - any less than a constexpr value
-      will just cause the ship to bounce off/take damage.
-      This will make collecting fuel more important even if no normal
-      collisions occur
+* Add rock "bullets". These will be special objects which bounce inside red walls
+  Optional property: time to live (will implode after that time)
 
-* Maybe breakable walls have two or more categories - one that IS flammable,
-  but not rammable, and the other breaks as described above?
+* The ship should be able to capture small moving rock "bullets" by a, say, 45° cone
+  in front of it which has a strong gravitational field. This will be activated
+  by the left trigger on the gamepad, or the 'a' key.
 
-* Keys required to open certain doors
+* If an object of this type hits the ship, it will take an amount of damage
+  proportional to the "bullet"'s velocity, unless the ship has the capture
+  functionality active, and the "bullet" approaches into the capture cone (i.e.
+  the capture won't work if the ship is facing away from the bullet).
 
-* Tractor beam
-
+* The ship will be able to re-eject any "bullet" rocks collected and use
+  them as the sole way of destroying breakable walls. In future as well I
+  envisage "enemies" (in the game context, some form of rock ejector) which
+  will periodically fire "bullet" rocks, and these will be destroyable by
+  the user re-ejecting / firing rocks at them.
 
 * Log level in cfg file
 
