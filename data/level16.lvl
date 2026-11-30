@@ -1,0 +1,25 @@
+{
+  "formatVersion": 2,
+  "title": "Cannonball Run",
+  "introduction": "<p>You find yourself in a long, dark corridor.\nThe sound of an ejector pushing rock is\nuncomfortably close. Take it slow!</p>",
+  "ship": { "x": 132, "y": 125, "rotation": 272 },
+  "exit": { "x": 647, "y": 122 },
+  "walls": [
+    { "points": [[100, 100], [750, 100], [750, 200], [100, 200]], "closed": true },
+    { "points": [[750, 151], [550, 150]] },
+    { "points": [[100, 150], [450, 150], [508, 134]] },
+    { "points": [[114, 150], [133, 166]] },
+    { "points": [[115, 200], [133, 181]] }
+  ],
+  "breakables": [
+    { "lines": [{ "points": [[550, 150], [550, 100]] }] }
+  ],
+  "specialObjects": [
+    {
+      "lines": [
+        { "points": [[125, 168], [125, 180], [107, 180], [107, 186], [101, 186], [101, 162], [107, 162], [107, 168]], "closed": true }
+      ],
+      "ejector": { "angle": 270, "speed": 1, "period": 2, "timeToLive": 4.5 }
+    }
+  ]
+}

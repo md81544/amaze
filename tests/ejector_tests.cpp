@@ -16,6 +16,7 @@
 #include <vector>
 
 using Catch::Approx;
+using marengo::amaze::ArenaSound;
 using marengo::amaze::GameModel;
 using marengo::amaze::GameShape;
 using marengo::amaze::GameState;
@@ -238,4 +239,30 @@ TEST_CASE("Ricochets from an ejector can be captured, and fired back")
     }
     CHECK(destroyed);
     CHECK_FALSE(test.shape("machine")->IsActive());
+}
+
+TEST_CASE("Ejecting a ricochet, and its imploding, make sounds where they happen")
+{
+    TestLevel test(ejectorLevel(R"("ejector": { "angle": 90, "speed": 1, "period": 10, "timeToLive": 1 })"));
+    test.ticks(10 * TICKS_PER_SECOND - 1);
+    CHECK(test.model().takeArenaSounds().empty());
+    test.ticks(1);
+    auto sounds = test.model().takeArenaSounds();
+    REQUIRE(sounds.size() == 1);
+    CHECK(sounds[0].kind == ArenaSound::Kind::Ejection);
+    const auto rock = test.ejected().front();
+    CHECK(sounds[0].position.x() == Approx(rock->getPosX()));
+    CHECK(sounds[0].position.y() == Approx(rock->getPosY()));
+
+    test.ticks(TICKS_PER_SECOND - 1);
+    CHECK(test.model().takeArenaSounds().empty());
+    test.ticks(1);
+    sounds = test.model().takeArenaSounds();
+    REQUIRE(sounds.size() == 1);
+    CHECK(sounds[0].kind == ArenaSound::Kind::Implosion);
+    CHECK(sounds[0].position.x() == Approx(rock->getPosX()));
+    CHECK(sounds[0].position.y() == Approx(rock->getPosY()));
+    // Only once, while it breaks apart
+    test.ticks(TICKS_PER_SECOND / 2);
+    CHECK(test.model().takeArenaSounds().empty());
 }

@@ -11,10 +11,6 @@
   when it fails (it runs out of charge, or won't switch on because the
   ballast is full)
 
-* Sound effects for ejectors firing, and ricochet objects imploding.
-  These should be inaudible over a certain distance, and get louder as
-  the ship approaches.
-
 * Log level in cfg file
 
 * (Low priority) Shapes could keep original geometry plus position/angle/scale and

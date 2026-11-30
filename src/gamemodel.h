@@ -86,6 +86,17 @@ struct RicochetHit {
     double damage { 0.0 }; // to the ship's shield
 };
 
+// Something in the arena making a noise, which sounds quieter the further it
+// is from the ship
+struct ArenaSound {
+    enum class Kind {
+        Ejection, // an ejector ejecting a ricochet
+        Implosion // a ricochet imploding
+    };
+    Kind kind;
+    QPointF position;
+};
+
 struct GravityField {
     std::shared_ptr<GameShape> shape;
     std::vector<GravityDebris> debris;
@@ -134,6 +145,8 @@ public:
     void setBreakableExploding(bool value = true, std::optional<QPointF> position = std::nullopt);
     // What ricochets have hit since this was last called
     std::vector<RicochetHit> takeRicochetHits();
+    // What has made a noise in the arena since this was last called
+    std::vector<ArenaSound> takeArenaSounds();
 
     // The ship's shield, from 1 (full) down to 0, when the ship is destroyed
     double shield() const;
@@ -198,6 +211,7 @@ private:
     bool m_breakableExploding { false };
     std::optional<QPointF> m_breakableExplosionPosition;
     std::vector<RicochetHit> m_ricochetHits;
+    std::vector<ArenaSound> m_arenaSounds;
 
     GameState m_gameState { GameState::Running };
     // Combined contact with all obstacles the ship is touching (see
@@ -218,6 +232,8 @@ private:
     // makes it implode, doing whatever damage it does
     bool ricochetHit(const std::shared_ptr<GameShape>& shape);
     void ricochetHitsShip(const std::shared_ptr<GameShape>& shape);
+    // Makes a ricochet implode (see GameShape::implode()), with a sound
+    void implodeRicochet(GameShape& rock);
     // Ejects a ricochet from the ejector (see GameShape::setEjector()), unless
     // a wall's in the way
     void eject(const std::shared_ptr<GameShape>& ejector);

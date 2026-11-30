@@ -248,6 +248,7 @@ void GameModel::initialise(const std::string& levelFileName)
     m_levelIntroduction.clear();
     m_allDynamicGameShapes.clear();
     m_ricochetHits.clear();
+    m_arenaSounds.clear();
     m_captureOn = false;
     m_captureTicks = 0;
     m_captureCharge = 1.0;
@@ -576,7 +577,7 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
         if (obj->IsActive() && obj->getGameShapeType() == GameShapeType::BREAKABLE
             && rock->intersectCheck(obj)) {
             obj->setIsActive(false);
-            rock->implode();
+            implodeRicochet(*rock);
             m_ricochetHits.push_back(
                 { RicochetHit::Target::Breakable, { rock->getPosX(), rock->getPosY() } });
             return true;
@@ -594,7 +595,7 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
         if (obj->IsActive() && obj != rock && obj->getEjector().has_value()
             && obj.get() != rock->leavingEjector() && rock->intersectCheck(obj)) {
             obj->implode();
-            rock->implode();
+            implodeRicochet(*rock);
             m_ricochetHits.push_back(
                 { RicochetHit::Target::Ejector, { obj->getPosX(), obj->getPosY() } });
             return true;
@@ -725,6 +726,7 @@ void GameModel::eject(const std::shared_ptr<GameShape>& ejector)
     rock->setRicochet(direction * settings.speed, settings.ticksToLive);
     rock->setLeavingEjector(ejector.get());
     rock->setEjected(true);
+    m_arenaSounds.push_back({ ArenaSound::Kind::Ejection, position });
     addShapeBelowShip(std::move(rock));
 }
 
@@ -831,13 +833,27 @@ void GameModel::ricochetHitsShip(const std::shared_ptr<GameShape>& rock)
     m_shield = std::max(m_shield - damage, 0.0);
     m_shipModel->setShieldLevel(m_shield);
 
-    rock->implode();
+    implodeRicochet(*rock);
     m_ricochetHits.push_back({ RicochetHit::Target::Ship, rockCentre, damage });
+}
+
+void GameModel::implodeRicochet(GameShape& rock)
+{
+    if (rock.isImploding() || !rock.IsActive()) {
+        return;
+    }
+    rock.implode();
+    m_arenaSounds.push_back({ ArenaSound::Kind::Implosion, { rock.getPosX(), rock.getPosY() } });
 }
 
 std::vector<RicochetHit> GameModel::takeRicochetHits()
 {
     return std::exchange(m_ricochetHits, {});
+}
+
+std::vector<ArenaSound> GameModel::takeArenaSounds()
+{
+    return std::exchange(m_arenaSounds, {});
 }
 
 double GameModel::knockShip(
@@ -1027,7 +1043,7 @@ void GameModel::tick()
             }
             if (shape->ageOneTick()) {
                 // Its time to live is up
-                shape->implode();
+                implodeRicochet(*shape);
             }
             if (!shape->IsActive()) {
                 continue;

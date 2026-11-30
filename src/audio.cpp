@@ -1,17 +1,26 @@
 #include "audio.h"
 #include "exceptions.h"
 #include "log.h"
+#include "stereopan.h"
 
 #include <QFileInfo>
 #include <QSoundEffect>
 
 #include <algorithm>
+#include <cmath>
 #include <format>
 
 namespace marengo {
 namespace amaze {
 
 namespace {
+
+// Panned sounds (see Audio::soundLoadPanned()) have copies at this many
+// positions, evenly spread from the furthest left to the furthest right
+constexpr int PAN_POSITIONS = 9;
+// The furthest left or right they're panned (see panned()): short of 1, so
+// the further ear can still hear them a little
+constexpr double MAX_PAN = 0.8;
 
 void checkFileExists(const std::string& filename)
 {
@@ -61,6 +70,52 @@ void Audio::soundPlay(const std::string& key)
         s.setLoopCount(1);
         s.play();
     }
+}
+
+void Audio::soundLoadPanned(const std::string& key, const std::string& filename)
+{
+    checkFileExists(filename);
+    if (!m_pannedDir.isValid()) {
+        throw AmazeRuntimeException(std::format(
+            "Can't make a temporary directory for sounds ({})",
+            m_pannedDir.errorString().toStdString()));
+    }
+    const WavAudio audio = readWav(filename);
+    auto& effects = m_pannedSounds[key];
+    effects.clear();
+    for (int i = 0; i < PAN_POSITIONS; ++i) {
+        const double pan = MAX_PAN * (2.0 * i / (PAN_POSITIONS - 1) - 1.0);
+        const QString path = m_pannedDir.filePath(QString::fromStdString(std::format("{}_{}.wav", key, i)));
+        writeWav(path.toStdString(), panned(audio, pan));
+        auto effect = std::make_unique<QSoundEffect>();
+        effect->setSource(QUrl::fromLocalFile(path));
+        effects.push_back(std::move(effect));
+    }
+}
+
+void Audio::soundPlayPanned(const std::string& key, float volume, double pan)
+{
+    auto it = m_pannedSounds.find(key);
+    if (it == m_pannedSounds.end()) {
+        throw AmazeRuntimeException(std::format("Panned sound not loaded ({})", key));
+    }
+    auto& effects = it->second;
+    volume = std::clamp(volume, 0.f, 1.f);
+    // The loudest (i.e. nearest) wins: a quieter one doesn't interrupt it,
+    // and it interrupts any quieter one
+    for (const auto& effect : effects) {
+        if (effect->isPlaying() && effect->volume() > volume) {
+            return;
+        }
+    }
+    for (const auto& effect : effects) {
+        effect->stop();
+    }
+    const auto position = std::lround((std::clamp(pan, -1.0, 1.0) + 1.0) / 2.0 * (PAN_POSITIONS - 1));
+    auto& s = *effects[static_cast<size_t>(position)];
+    s.setVolume(volume);
+    s.setLoopCount(1);
+    s.play();
 }
 
 void Audio::soundLoop(const std::string& key, float volume)

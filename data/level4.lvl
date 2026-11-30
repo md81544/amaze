@@ -1,8 +1,8 @@
 {
   "formatVersion": 2,
   "title": "The Ruined Spaceport",
-  "ship": { "x": 125, "y": 1902 },
-  "exit": { "x": 1803, "y": 1848 },
+  "ship": { "x": 125, "y": 1902, "rotation": 321 },
+  "exit": { "x": 1785, "y": 1870, "rotation": 313 },
   "fuel": [
     { "x": 493, "y": 1405 },
     { "x": 831, "y": 908 },

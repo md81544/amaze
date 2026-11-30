@@ -7,7 +7,10 @@
 #include "settings.h"
 #include "utils.h"
 
+#include <QTransform>
+
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <memory>
 
@@ -46,6 +49,18 @@ constexpr uint32_t FIRE_RUMBLE_MS = 80;
 // strength can be felt
 constexpr uint16_t RUMBLE_PREVIEW_INTENSITY = 0xC000;
 constexpr uint32_t RUMBLE_PREVIEW_MS = 150;
+// Arena sounds (see ArenaSound) are at ARENA_SOUND_MAX_VOLUME (from 0 to 1)
+// up to ARENA_SOUND_NEAR (in arena units) from the ship. The view shows
+// 480x300 units. Further away they get quieter, down to
+// ARENA_SOUND_MIN_VOLUME at ARENA_SOUND_FAR and beyond.
+constexpr double ARENA_SOUND_NEAR = 60.0;
+constexpr double ARENA_SOUND_FAR = 300.0;
+constexpr double ARENA_SOUND_MIN_VOLUME = 0.0;
+constexpr double ARENA_SOUND_MAX_VOLUME = 1.0;
+// They're heard to the left or right according to which side of the screen
+// (which turns with the ship) they're on, fully over at the side if they're
+// directly to that side, but less so the nearer they are to the ship, within
+// ARENA_SOUND_NEAR
 // How much of the shield each fuel object restores
 constexpr double FUEL_SHIELD_RECHARGE = 0.1;
 
@@ -77,6 +92,8 @@ Controller::Controller(
     m_audio.soundLoad("success", (dataPath / "success.wav").string());
     m_audio.soundLoad("breakable", (dataPath / "breakable.wav").string());
     m_audio.soundLoad("scrape", (dataPath / "scrape.wav").string());
+    m_audio.soundLoadPanned("ejection", (dataPath / "ejection.wav").string());
+    m_audio.soundLoadPanned("implode", (dataPath / "implode.wav").string());
     m_audio.musicLoad((dataPath / "music.ogg").string());
 }
 
@@ -416,6 +433,7 @@ void Controller::tick()
             break;
         case GameState::Running:
             m_gameModel.tick();
+            arenaSounds();
             ricochetHits();
             if (m_gameModel.getGameState() == GameState::Running) {
                 collisionChecks();
@@ -501,6 +519,31 @@ void Controller::ricochetHits()
                     auto intensity = static_cast<uint16_t>(strength * 0xFFFF);
                     m_shell.rumble(intensity, intensity, RICOCHET_RUMBLE_MS);
                 }
+                break;
+        }
+    }
+}
+
+void Controller::arenaSounds()
+{
+    const auto& ship = m_gameModel.shipModel();
+    // Turns offsets in the arena the way the view does (see arenaToCanvas())
+    QTransform toScreen;
+    toScreen.rotate(ship.rotation());
+    for (const ArenaSound& sound : m_gameModel.takeArenaSounds()) {
+        const QPointF offset = sound.position - QPointF(ship.x(), ship.y());
+        const double distance = std::hypot(offset.x(), offset.y());
+        const double fraction = std::clamp(
+            (distance - ARENA_SOUND_NEAR) / (ARENA_SOUND_FAR - ARENA_SOUND_NEAR), 0.0, 1.0);
+        const auto volume = static_cast<float>(
+            ARENA_SOUND_MAX_VOLUME - fraction * (ARENA_SOUND_MAX_VOLUME - ARENA_SOUND_MIN_VOLUME));
+        const double pan = toScreen.map(offset).x() / std::max(distance, ARENA_SOUND_NEAR);
+        switch (sound.kind) {
+            case ArenaSound::Kind::Ejection:
+                m_audio.soundPlayPanned("ejection", volume, pan);
+                break;
+            case ArenaSound::Kind::Implosion:
+                m_audio.soundPlayPanned("implode", volume, pan);
                 break;
         }
     }

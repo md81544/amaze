@@ -56,6 +56,9 @@ private:
     void bounceShip(); // off whatever obstacle it's touching
     // Sounds etc. for whatever ricochets have hit
     void ricochetHits();
+    // Sounds for whatever has made a noise in the arena, quieter the further
+    // it is from the ship
+    void arenaSounds();
     void explodeShip();
     void registerControlHandlers();
 
