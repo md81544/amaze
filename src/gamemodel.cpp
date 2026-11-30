@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <limits>
 #include <numbers>
+#include <utility>
 
 namespace marengo {
 namespace amaze {
@@ -36,6 +37,13 @@ constexpr int MAX_PUSH_OUT_STEPS = 40;
 // PUSH_OUT_STEP, up to a limit.
 constexpr double RICOCHET_MAX_STEP = 2.0;
 constexpr int RICOCHET_MAX_PUSH_OUT_STEPS = 40;
+// A ricochet hitting the ship takes this proportion of the shield, chosen at
+// random between the two, for each unit per tick of its speed (up to all of it)
+constexpr double RICOCHET_DAMAGE_MIN = 0.8;
+constexpr double RICOCHET_DAMAGE_MAX = 1.0;
+// The ship's mass divided by a ricochet's, which decides how hard a ricochet
+// knocks the ship: 0 would be like hitting a wall at the same speed
+constexpr double RICOCHET_INVERSE_MASS = 2.0;
 
 // Impacts (see bounceShip()) slower than this don't weaken the shield, e.g.
 // when the ship is thrust against a wall
@@ -64,10 +72,13 @@ constexpr std::size_t DEBRIS_MAX = 1600;
 // is already falling
 constexpr int DEBRIS_PREWARM_TICKS = 1200;
 
-bool isObstacle(GameShapeType type)
+// What the ship bounces off. (Ricochets aren't obstacles: they implode when
+// they hit the ship, knocking it; see GameModel::ricochetHitsShip().)
+bool isObstacle(const GameShape& shape)
 {
-    return type == GameShapeType::OBSTRUCTION || type == GameShapeType::SPECIAL
-        || type == GameShapeType::BREAKABLE;
+    const GameShapeType type = shape.getGameShapeType();
+    return type == GameShapeType::OBSTRUCTION || type == GameShapeType::BREAKABLE
+        || (type == GameShapeType::SPECIAL && !shape.ricochets());
 }
 
 // The pull (as a change in the ship's velocity per tick) of a shape's gravity
@@ -180,6 +191,7 @@ void GameModel::initialise(const std::string& levelFileName)
     m_levelDescription.clear();
     m_levelIntroduction.clear();
     m_allDynamicGameShapes.clear();
+    m_ricochetHits.clear();
     m_gravityFields.clear();
 
     m_shipModel = newShipModel();
@@ -338,7 +350,8 @@ std::tuple<GameShapeType, std::shared_ptr<GameShape>> GameModel::collisionDetect
             // were last used, even when invisible.
             continue;
         }
-        if (obj->IsActive() == false) {
+        if (obj->IsActive() == false || obj->ricochets()) {
+            // (Ricochets find their own collisions: see moveRicochet())
             continue;
         }
         if (obj->getGameShapeType() == GameShapeType::FUEL && m_shield >= 1.0) {
@@ -366,7 +379,7 @@ std::optional<Shape::Contact> GameModel::shipContact() const
     QPointF normalSum;
     int touching = 0;
     for (const auto& obj : m_allDynamicGameShapes) {
-        if (!obj->IsActive() || !isObstacle(obj->getGameShapeType())) {
+        if (!obj->IsActive() || !isObstacle(*obj)) {
             continue;
         }
         if (auto contact = m_shipModel->shipGameShape()->contact(obj)) {
@@ -385,7 +398,7 @@ std::optional<Shape::Contact> GameModel::shipContact() const
 bool GameModel::shipTouchesObstacle() const
 {
     for (const auto& obj : m_allDynamicGameShapes) {
-        if (obj->IsActive() && isObstacle(obj->getGameShapeType())
+        if (obj->IsActive() && isObstacle(*obj)
             && m_shipModel->shipGameShape()->intersectCheck(obj)) {
             return true;
         }
@@ -440,14 +453,16 @@ bool GameModel::touchesWall(const GameShape& shape) const
     return false;
 }
 
-void GameModel::moveRicochet(GameShape& shape)
+void GameModel::moveRicochet(const std::shared_ptr<GameShape>& rock)
 {
+    GameShape& shape = *rock;
     QPointF velocity = shape.getVelocity();
     for (const auto& other : m_allDynamicGameShapes) {
-        if (other.get() != &shape) {
+        if (other != rock) {
             velocity += gravityPull(*other, shape.getPosX(), shape.getPosY());
         }
     }
+    shape.setVelocity(velocity);
 
     const double speed = std::hypot(velocity.x(), velocity.y());
     const int steps = std::max(1, static_cast<int>(std::ceil(speed / RICOCHET_MAX_STEP)));
@@ -455,6 +470,9 @@ void GameModel::moveRicochet(GameShape& shape)
         const QPointF from(shape.getPosX(), shape.getPosY());
         const QPointF to = from + velocity / steps;
         shape.setPos(to.x(), to.y());
+        if (ricochetHit(rock)) {
+            return;
+        }
         if (!touchesWall(shape)) {
             continue;
         }
@@ -483,6 +501,112 @@ void GameModel::moveRicochet(GameShape& shape)
     shape.setVelocity(velocity);
 }
 
+bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
+{
+    for (const auto& obj : m_allDynamicGameShapes) {
+        if (obj->IsActive() && obj->getGameShapeType() == GameShapeType::BREAKABLE
+            && rock->intersectCheck(obj)) {
+            obj->setIsActive(false);
+            rock->implode();
+            m_ricochetHits.push_back(
+                { RicochetHit::Target::Breakable, { rock->getPosX(), rock->getPosY() } });
+            return true;
+        }
+    }
+    const auto& ship = m_shipModel->shipGameShape();
+    if (ship->isVisible() && rock->intersectCheck(ship)) {
+        ricochetHitsShip(rock);
+        return true;
+    }
+    return false;
+}
+
+void GameModel::ricochetHitsShip(const std::shared_ptr<GameShape>& rock)
+{
+    auto& ship = *m_shipModel;
+    const QPointF velocity = rock->getVelocity();
+    const QPointF shipCentre(ship.x(), ship.y());
+    const QPointF rockCentre(rock->getPosX(), rock->getPosY());
+
+    // Knock the ship as if it had hit a (moving) wall
+    auto contact = ship.shipGameShape()->contact(rock);
+    if (!contact) {
+        // The directions of the lines it touches cancel out, so push the ship
+        // directly away from it
+        QPointF away = shipCentre - rockCentre;
+        double length = std::hypot(away.x(), away.y());
+        if (length < 1e-9) {
+            away = velocity;
+            length = std::hypot(away.x(), away.y());
+        }
+        if (length > 1e-9) {
+            contact = Shape::Contact { shipCentre, away / length };
+        }
+    }
+    if (contact) {
+        knockShip(*contact, velocity, RICOCHET_INVERSE_MASS);
+    }
+
+    const double speed = std::hypot(velocity.x(), velocity.y());
+    const double damage = std::min(
+        speed * (RICOCHET_DAMAGE_MIN + utils::rnd(RICOCHET_DAMAGE_MAX - RICOCHET_DAMAGE_MIN)),
+        1.0);
+    m_shield = std::max(m_shield - damage, 0.0);
+    m_shipModel->setShieldLevel(m_shield);
+
+    rock->implode();
+    m_ricochetHits.push_back({ RicochetHit::Target::Ship, rockCentre, damage });
+}
+
+std::vector<RicochetHit> GameModel::takeRicochetHits()
+{
+    return std::exchange(m_ricochetHits, {});
+}
+
+double GameModel::knockShip(
+    const Shape::Contact& contact, QPointF obstacleVelocity, double obstacleInverseMass)
+{
+    auto& ship = *m_shipModel;
+    const QPointF& n = contact.normal;
+    // Where the ship was hit, relative to its centre
+    QPointF r = contact.point - QPointF(ship.x(), ship.y());
+    // Spin in radians per tick, in the same sense as Shape::rotate() (the
+    // ship's shape is rotated the opposite way to its rotation)
+    double spin = -ship.spin() * std::numbers::pi / 180.0;
+    // Note the ship moves by -(dX, dY) each tick
+    QPointF motion(-ship.dX(), -ship.dY());
+    // How fast the part of the ship which was hit is moving towards the
+    // obstacle, including from spin
+    QPointF pointMotion = motion + QPointF(-r.y(), r.x()) * spin - obstacleVelocity;
+    double impactSpeed = -QPointF::dotProduct(pointMotion, n);
+    if (impactSpeed <= 0.0) {
+        return 0.0;
+    }
+    // The impulse from the obstacle bounces the hit part of the ship back off
+    // it. A hit away from the centre (e.g. on a wing) puts some of that into
+    // spinning the ship, and less into deflecting it. A lighter obstacle
+    // (one which isn't fixed, like a wall) gives less of a bounce.
+    double leverage = r.x() * n.y() - r.y() * n.x();
+    double impulse = (1.0 + BOUNCE_RESTITUTION) * impactSpeed
+        / (1.0 + obstacleInverseMass + leverage * leverage / SHIP_MOMENT_OF_INERTIA);
+    motion += n * impulse;
+    spin += leverage * impulse / SHIP_MOMENT_OF_INERTIA;
+
+    // Friction slows the motion along the obstacle (relative to it)
+    QPointF relative = motion - obstacleVelocity;
+    QPointF towards = n * QPointF::dotProduct(relative, n);
+    QPointF along = relative - towards;
+    double alongSpeed = std::hypot(along.x(), along.y());
+    if (alongSpeed > 0.0) {
+        along *= std::max(alongSpeed - BOUNCE_FRICTION * impulse, 0.0) / alongSpeed;
+    }
+    motion = obstacleVelocity + along + towards;
+    ship.setDx(-motion.x());
+    ship.setDy(-motion.y());
+    ship.setSpin(-spin * 180.0 / std::numbers::pi);
+    return impactSpeed;
+}
+
 Impact GameModel::bounceShip()
 {
     auto& ship = *m_shipModel;
@@ -493,40 +617,7 @@ Impact GameModel::bounceShip()
 
     if (contact) {
         normal = contact->normal;
-        const QPointF& n = contact->normal;
-        // Where the ship was hit, relative to its centre
-        QPointF r = contact->point - QPointF(ship.x(), ship.y());
-        // Spin in radians per tick, in the same sense as Shape::rotate() (the
-        // ship's shape is rotated the opposite way to its rotation)
-        double spin = -ship.spin() * std::numbers::pi / 180.0;
-        // Note the ship moves by -(dX, dY) each tick
-        QPointF motion(-ship.dX(), -ship.dY());
-        // How fast the part of the ship which was hit is moving, including
-        // from spin
-        QPointF pointMotion = motion + QPointF(-r.y(), r.x()) * spin;
-        impactSpeed = -QPointF::dotProduct(pointMotion, n);
-        if (impactSpeed > 0.0) {
-            // The impulse from the obstacle bounces the hit part of the ship
-            // back off it. A hit away from the centre (e.g. on a wing) puts
-            // some of that into spinning the ship, and less into deflecting it.
-            double leverage = r.x() * n.y() - r.y() * n.x();
-            double impulse = (1.0 + BOUNCE_RESTITUTION) * impactSpeed
-                / (1.0 + leverage * leverage / SHIP_MOMENT_OF_INERTIA);
-            motion += n * impulse;
-            spin += leverage * impulse / SHIP_MOMENT_OF_INERTIA;
-
-            // Friction slows the motion along the obstacle
-            QPointF towards = n * QPointF::dotProduct(motion, n);
-            QPointF along = motion - towards;
-            double alongSpeed = std::hypot(along.x(), along.y());
-            if (alongSpeed > 0.0) {
-                along *= std::max(alongSpeed - BOUNCE_FRICTION * impulse, 0.0) / alongSpeed;
-            }
-            motion = along + towards;
-            ship.setDx(-motion.x());
-            ship.setDy(-motion.y());
-            ship.setSpin(-spin * 180.0 / std::numbers::pi);
-        }
+        impactSpeed = knockShip(*contact, {}, 0.0);
     }
 
     // Go back to where the ship was before this tick's move. Unless it rotated
@@ -626,7 +717,9 @@ void GameModel::tick()
     }
     if (m_breakableExploding) {
         m_breakableExplosionShape->setVisible(true);
-        m_breakableExplosionShape->setPos(m_shipModel->x(), m_shipModel->y());
+        const QPointF position
+            = m_breakableExplosionPosition.value_or(QPointF(m_shipModel->x(), m_shipModel->y()));
+        m_breakableExplosionShape->setPos(position.x(), position.y());
         m_breakableExplosionShape->resize(1.2);
         m_scheduler.doAfter(ScheduleEventName::BreakableExploding, 40, [&]() {
             m_breakableExploding = false;
@@ -636,18 +729,20 @@ void GameModel::tick()
     m_shipModel->tick(m_gameState == GameState::Exploding);
 
     for (const auto& shape : m_allDynamicGameShapes) {
+        shape->tickImplosion();
         if (shape->getGameShapeType() != GameShapeType::SPECIAL || !shape->IsActive()) {
             continue;
         }
         if (m_gameState == GameState::Running) {
             shape->move();
             if (shape->ricochets()) {
-                moveRicochet(*shape);
+                moveRicochet(shape);
             }
             if (shape->ageOneTick()) {
-                // Its time to live is up. (TODO: a small implosion.)
-                shape->setIsActive(false);
-                shape->setVisible(false);
+                // Its time to live is up
+                shape->implode();
+            }
+            if (!shape->IsActive()) {
                 continue;
             }
         }
@@ -704,9 +799,10 @@ void GameModel::setGameState(GameState state)
     m_gameState = state;
 }
 
-void GameModel::setBreakableExploding(bool value /* =true */)
+void GameModel::setBreakableExploding(bool value, std::optional<QPointF> position)
 {
     m_breakableExploding = value;
+    m_breakableExplosionPosition = position;
     m_breakableExplosionShape->setVisible(value);
 }
 

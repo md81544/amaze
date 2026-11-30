@@ -54,6 +54,9 @@ private:
     void render(QPainter& painter, const QSizeF& canvasSize); // once per displayed frame
     void collisionChecks();
     void bounceShip(); // off whatever obstacle it's touching
+    // Sounds etc. for whatever ricochets have hit
+    void ricochetHits();
+    void explodeShip();
     void registerControlHandlers();
 
     GameModel& m_gameModel;

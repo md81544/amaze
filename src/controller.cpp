@@ -37,6 +37,8 @@ constexpr std::chrono::milliseconds STALL_LOG_THRESHOLD { 50 };
 constexpr double SCRAPE_RUMBLE_INTENSITY = 0.5;
 constexpr double SCRAPE_RUMBLE_FULL_SPEED = 3.0;
 constexpr uint32_t SCRAPE_RUMBLE_MS = 200;
+// Rumble when a ricochet hits the ship (and it survives)
+constexpr uint32_t RICOCHET_RUMBLE_MS = 300;
 // Short rumble when the rumble intensity is changed in the menu, so the new
 // strength can be felt
 constexpr uint16_t RUMBLE_PREVIEW_INTENSITY = 0xC000;
@@ -387,7 +389,10 @@ void Controller::tick()
             break;
         case GameState::Running:
             m_gameModel.tick();
-            collisionChecks();
+            ricochetHits();
+            if (m_gameModel.getGameState() == GameState::Running) {
+                collisionChecks();
+            }
             break;
         default:
             break;
@@ -458,13 +463,43 @@ void Controller::collisionChecks()
     }
 }
 
+void Controller::ricochetHits()
+{
+    for (const RicochetHit& hit : m_gameModel.takeRicochetHits()) {
+        switch (hit.target) {
+            case RicochetHit::Target::Breakable:
+                m_audio.soundPlay("breakable");
+                m_gameModel.setBreakableExploding(true, hit.position);
+                break;
+            case RicochetHit::Target::Ship:
+                if (m_gameModel.shield() <= 0.0) {
+                    explodeShip();
+                    return;
+                }
+                m_audio.soundPlay("scrape");
+                {
+                    // Harder hits rumble more
+                    double strength = std::clamp(hit.damage, SCRAPE_RUMBLE_INTENSITY, 1.0);
+                    auto intensity = static_cast<uint16_t>(strength * 0xFFFF);
+                    m_shell.rumble(intensity, intensity, RICOCHET_RUMBLE_MS);
+                }
+                break;
+        }
+    }
+}
+
+void Controller::explodeShip()
+{
+    m_gameModel.shipModel().setIsExploding(true);
+    m_gameModel.setGameState(GameState::Exploding);
+}
+
 void Controller::bounceShip()
 {
     Impact impact = m_gameModel.bounceShip();
     m_gameModel.shieldImpact(impact);
     if (m_gameModel.shield() <= 0.0) {
-        m_gameModel.shipModel().setIsExploding(true);
-        m_gameModel.setGameState(GameState::Exploding);
+        explodeShip();
         return;
     }
     // The ship survived the contact. (soundPlay() doesn't restart the sound

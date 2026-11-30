@@ -6,6 +6,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <format>
@@ -17,6 +18,7 @@ using Catch::Approx;
 using marengo::amaze::GameModel;
 using marengo::amaze::GameShape;
 using marengo::amaze::GameState;
+using marengo::amaze::RicochetHit;
 using marengo::amaze::TICKS_PER_SECOND;
 
 namespace {
@@ -80,6 +82,16 @@ std::string rockLevel(double x, double y, const std::string& rockFields, const s
 const std::string BOX = R"({ "points": [[100, 100], [300, 100], [300, 300], [100, 300]], "closed": true })";
 // A wall far away, so there's something to bounce off but it's never reached
 const std::string FAR_WALL = R"({ "points": [[1500, 1500], [1600, 1500]] })";
+
+// How far the shape's lines reach from its centre
+double extent(const GameShape& shape)
+{
+    double furthest = 0;
+    for (const auto& line : shape.getVec()) {
+        furthest = std::max({ furthest, std::hypot(line.x0, line.y0), std::hypot(line.x1, line.y1) });
+    }
+    return furthest;
+}
 
 double speedOf(const GameShape& shape)
 {
@@ -174,7 +186,7 @@ TEST_CASE("A ricocheting object is pulled by other objects' gravity")
     CHECK(level.shape("planet")->getPosX() == Approx(300));
 }
 
-TEST_CASE("A ricocheting object disappears when its time to live is up")
+TEST_CASE("A ricocheting object implodes when its time to live is up")
 {
     TestLevel level(rockLevel(
         200, 200, R"("ricochet": { "angle": 0, "speed": 1, "timeToLive": 0.5 })", BOX));
@@ -183,14 +195,27 @@ TEST_CASE("A ricocheting object disappears when its time to live is up")
         level.model().tick();
     }
     CHECK(rock->IsActive());
-    CHECK(rock->isVisible());
+    CHECK_FALSE(rock->isImploding());
     level.model().tick();
+    // It stops colliding at once, but takes a moment to disappear
     CHECK_FALSE(rock->IsActive());
-    CHECK_FALSE(rock->isVisible());
-    // It stops where it was
+    CHECK(rock->isImploding());
+    CHECK(rock->isVisible());
+    // It stops where it was, shrinking
     const double y = rock->getPosY();
-    level.model().tick();
+    const double size = extent(*rock);
+    for (int tick = 0; tick < 10; ++tick) {
+        level.model().tick();
+    }
     CHECK(rock->getPosY() == y);
+    CHECK(extent(*rock) < size / 2);
+    CHECK(rock->isVisible());
+    for (int tick = 0; tick < TICKS_PER_SECOND; ++tick) {
+        level.model().tick();
+    }
+    CHECK_FALSE(rock->isImploding());
+    CHECK_FALSE(rock->isVisible());
+    CHECK(level.model().takeRicochetHits().empty());
 
     // Its time only runs while the game does
     TestLevel paused(rockLevel(
@@ -200,6 +225,140 @@ TEST_CASE("A ricocheting object disappears when its time to live is up")
         paused.model().tick();
     }
     CHECK(paused.shape("rock")->IsActive());
+}
+
+TEST_CASE("A ricocheting object breaks a breakable, and implodes")
+{
+    TestLevel level(std::format(
+        R"({{ "formatVersion": 2, "ship": {{ "x": 1900, "y": 1900 }},
+          "breakables": [ {{ "lines": [ {{ "points": [[300, 400], [300, 600]] }} ] }} ],
+          "specialObjects": [ {{
+            "lines": [ {{ "points": [[195, 495], [205, 495], [205, 505], [195, 505]], "closed": true }} ],
+            "ricochet": {{ "angle": -90, "speed": 2 }}, "name": "rock" }} ] }})"));
+    auto rock = level.shape("rock");
+    auto breakable = level.shape("breakable_0");
+    REQUIRE(breakable);
+    for (int tick = 0; tick < 100; ++tick) {
+        level.model().tick();
+    }
+    CHECK_FALSE(breakable->IsActive());
+    CHECK_FALSE(rock->IsActive());
+    // It hit after about 45 ticks, so it's finished imploding
+    CHECK_FALSE(rock->isImploding());
+    CHECK_FALSE(rock->isVisible());
+    CHECK(rock->getPosX() < 300);
+    const auto hits = level.model().takeRicochetHits();
+    REQUIRE(hits.size() == 1);
+    CHECK(hits[0].target == RicochetHit::Target::Breakable);
+    CHECK(hits[0].position.x() == Approx(295).margin(2));
+    CHECK(level.model().takeRicochetHits().empty());
+}
+
+TEST_CASE("A ricocheting object passes through other special objects")
+{
+    TestLevel level(std::format(
+        R"({{ "formatVersion": 2, "ship": {{ "x": 1900, "y": 1900 }},
+          "specialObjects": [
+            {{ "lines": [ {{ "points": [[195, 495], [205, 495], [205, 505], [195, 505]], "closed": true }} ],
+               "ricochet": {{ "angle": -90, "speed": 2 }}, "name": "rock" }},
+            {{ "lines": [ {{ "points": [[280, 450], [320, 450], [320, 550], [280, 550]], "closed": true }} ],
+               "name": "block" }},
+            {{ "lines": [ {{ "points": [[345, 495], [355, 495], [355, 505], [345, 505]], "closed": true }} ],
+               "ricochet": {{ "angle": 0, "speed": 0 }}, "name": "other rock" }} ] }})"));
+    auto rock = level.shape("rock");
+    for (int tick = 0; tick < 150; ++tick) {
+        level.model().tick();
+    }
+    CHECK(rock->IsActive());
+    CHECK(rock->getPosX() == Approx(500));
+    CHECK(level.shape("block")->IsActive());
+    CHECK(level.shape("other rock")->IsActive());
+    CHECK(level.model().takeRicochetHits().empty());
+}
+
+namespace {
+
+// The ship at (500, 500), pointing up, and a rock coming at it from the left
+// at the given speed, centred dy below the ship's centre
+std::string shipTargetLevel(double speed, double dy)
+{
+    return std::format(
+        R"({{ "formatVersion": 2, "ship": {{ "x": 500, "y": 500 }},
+          "walls": [ {} ],
+          "specialObjects": [ {{
+            "lines": [ {{ "points": [[395, {}], [405, {}], [405, {}], [395, {}]], "closed": true }} ],
+            "ricochet": {{ "angle": -90, "speed": {} }}, "name": "rock" }} ] }})",
+        FAR_WALL,
+        495 + dy,
+        495 + dy,
+        505 + dy,
+        505 + dy,
+        speed);
+}
+
+// Runs until the rock hits the ship
+RicochetHit hitShip(TestLevel& level)
+{
+    for (int tick = 0; tick < 10 * TICKS_PER_SECOND; ++tick) {
+        level.model().tick();
+        auto hits = level.model().takeRicochetHits();
+        if (!hits.empty()) {
+            REQUIRE(hits.size() == 1);
+            return hits[0];
+        }
+    }
+    FAIL("The rock didn't hit the ship");
+    return {};
+}
+
+} // namespace
+
+TEST_CASE("A ricocheting object damages the ship in proportion to its speed, and implodes")
+{
+    for (int attempt = 0; attempt < 20; ++attempt) {
+        TestLevel level(shipTargetLevel(1, 0));
+        const RicochetHit hit = hitShip(level);
+        CHECK(hit.target == RicochetHit::Target::Ship);
+        CHECK(hit.damage >= 0.8);
+        CHECK(hit.damage <= 1.0);
+        CHECK(level.model().shield() == Approx(1 - hit.damage));
+        CHECK_FALSE(level.shape("rock")->IsActive());
+        CHECK(level.shape("rock")->isImploding());
+    }
+    for (int attempt = 0; attempt < 20; ++attempt) {
+        TestLevel level(shipTargetLevel(0.5, 0));
+        const RicochetHit hit = hitShip(level);
+        CHECK(hit.damage >= 0.4);
+        CHECK(hit.damage <= 0.5);
+        CHECK(level.model().shield() == Approx(1 - hit.damage));
+    }
+    // Faster, it takes all of the shield
+    TestLevel fast(shipTargetLevel(2, 0));
+    CHECK(hitShip(fast).damage == 1);
+    CHECK(fast.model().shield() == 0);
+}
+
+TEST_CASE("A ricocheting object knocks the ship, spinning it if it hits off centre")
+{
+    // Note the ship moves by -(dX, dY) each tick
+    TestLevel centred(shipTargetLevel(0.5, 0));
+    hitShip(centred);
+    const auto& ship = centred.model().shipModel();
+    CHECK(-ship.dX() > 0.05); // pushed the way the rock was going
+    CHECK(-ship.dX() < 0.5); // but less than the rock was going, as it's lighter
+
+    // Hitting it above its centre (y is down) turns it clockwise on screen,
+    // and below its centre, anticlockwise
+    TestLevel high(shipTargetLevel(0.5, -12));
+    hitShip(high);
+    TestLevel low(shipTargetLevel(0.5, 12));
+    hitShip(low);
+    const double highSpin = high.model().shipModel().spin();
+    const double lowSpin = low.model().shipModel().spin();
+    CHECK(std::abs(highSpin) > 0.05);
+    CHECK(std::abs(lowSpin) > 0.05);
+    CHECK((highSpin > 0) != (lowSpin > 0));
+    CHECK(-high.model().shipModel().dX() > 0.05);
 }
 
 TEST_CASE("Without a time to live, a ricocheting object lasts for ever")

@@ -274,7 +274,8 @@ void View::draw(QPainter& painter, const QSizeF& canvasSize) const
     QTransform arenaTransform
         = arenaToCanvas(ship.x(), ship.y(), ship.rotation(), canvasSize, centre);
     for (const auto& shape : m_model.getAllDynamicObjects()) {
-        if (shape->isVisible() && shape->IsActive()) {
+        // (Imploding shapes are inactive, but still drawn until they've gone)
+        if (shape->isVisible() && (shape->IsActive() || shape->isImploding())) {
             drawShape(painter, arenaTransform, *shape);
         }
         // Gravity fields go just above the background grid, so under

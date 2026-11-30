@@ -6,6 +6,17 @@
 namespace marengo {
 namespace amaze {
 
+namespace {
+
+// An implosion (see GameShape::implode()) lasts this many ticks (a quarter of
+// a second), during which the shape spins faster and faster, shrinking by
+// this factor each tick and turning white
+constexpr int IMPLOSION_TICKS = 30;
+constexpr double IMPLOSION_SHRINK = 0.88;
+constexpr double IMPLOSION_MAX_SPIN = 24.0; // degrees per tick
+
+} // namespace
+
 GameShape::GameShape() { }
 
 bool GameShape::IsActive() const
@@ -258,6 +269,44 @@ bool GameShape::ageOneTick()
         --*m_ticksToLive;
     }
     return *m_ticksToLive == 0;
+}
+
+void GameShape::implode()
+{
+    if (m_implosionTicks > 0 || !m_isActive) {
+        return;
+    }
+    setIsActive(false);
+    m_implosionTicks = IMPLOSION_TICKS;
+    if (!m_shapeLines.empty()) {
+        m_colourBeforeImplosion = m_shapeLines.front();
+    }
+}
+
+bool GameShape::isImploding() const
+{
+    return m_implosionTicks > 0;
+}
+
+void GameShape::tickImplosion()
+{
+    if (m_implosionTicks == 0) {
+        return;
+    }
+    --m_implosionTicks;
+    if (m_implosionTicks == 0) {
+        setVisible(false);
+        return;
+    }
+    // How far through the implosion it is, from 0 to 1
+    const double progress = 1.0 - static_cast<double>(m_implosionTicks) / IMPLOSION_TICKS;
+    resize(IMPLOSION_SHRINK);
+    rotate(IMPLOSION_MAX_SPIN * progress);
+    const auto& c = m_colourBeforeImplosion;
+    auto towardsWhite = [progress](uint8_t value) {
+        return static_cast<uint8_t>(std::lround(value + (255 - value) * progress));
+    };
+    recolour(towardsWhite(c.r), towardsWhite(c.g), towardsWhite(c.b), 255);
 }
 
 float GameShape::getPulsateAmount() const
