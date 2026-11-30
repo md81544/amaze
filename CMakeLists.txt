@@ -158,6 +158,7 @@ if(Catch2_FOUND)
         tests/bounce_tests.cpp
         tests/path_tests.cpp
         tests/ricochet_tests.cpp
+        tests/capture_tests.cpp
         tests/levelprogress_tests.cpp
         src/gamemodel.cpp
         src/gameshape.cpp

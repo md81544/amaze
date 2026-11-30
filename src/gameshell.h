@@ -122,6 +122,8 @@ private:
     // whether shift (fine control) is held
     int m_heldRotation { 0 };
     int m_heldThrust { 0 };
+    // Whether the left trigger (the capture field) is pulled
+    bool m_leftTriggerPulled { false };
     bool m_shiftHeld { false };
     bool m_cursorVisible { false };
     // In full screen (while we're the active application) the cursor is also

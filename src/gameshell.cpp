@@ -37,6 +37,11 @@ constexpr float THRUST_RUMBLE_HIGH_FREQ = 0xA000;
 // Long enough to outlast gaps between stick events; replaced by the next one
 constexpr uint32_t THRUST_RUMBLE_MS = 5000;
 
+// A trigger counts as pulled once it's past TRIGGER_PULLED, and as let go
+// once it's back below TRIGGER_RELEASED, so a trigger resting near one
+// value doesn't keep firing
+constexpr float TRIGGER_PULLED = 0.5f;
+constexpr float TRIGGER_RELEASED = 0.3f;
 // Menu navigation with a stick: how far it must be pushed, and auto-repeat timing
 constexpr float MENU_STICK_THRESHOLD = 0.2f;
 constexpr qint64 MENU_STICK_REPEAT_DELAY_MS = 400;
@@ -358,6 +363,11 @@ void GameShell::processGameKeyEvent(const GameInputEvent& event, bool paused)
             case Qt::Key_P:
                 m_controlHandlers[KeyControls::PAUSE](true, 0.f);
                 break;
+            case Qt::Key_Z:
+                if (!paused) {
+                    m_controlHandlers[KeyControls::CAPTURE](true, 0.f);
+                }
+                break;
             case Qt::Key_F:
                 toggleFullScreen();
                 break;
@@ -487,6 +497,17 @@ void GameShell::processGamepadForGame()
                         }
                     }
                     updateThrustRumble(v);
+
+                    // Left trigger for the capture field, when it's pulled
+                    // past halfway (and not again until it's been let go)
+                    float trigger = evt.analogue.leftTrigger;
+                    if (!m_leftTriggerPulled && trigger > TRIGGER_PULLED) {
+                        m_leftTriggerPulled = true;
+                        m_gamepadInUse = true;
+                        m_controlHandlers[KeyControls::CAPTURE](true, trigger);
+                    } else if (m_leftTriggerPulled && trigger < TRIGGER_RELEASED) {
+                        m_leftTriggerPulled = false;
+                    }
                     break;
                 }
             case gamepad::EventType::ButtonPressed:

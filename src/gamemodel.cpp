@@ -45,6 +45,10 @@ constexpr double RICOCHET_DAMAGE_MAX = 1.0;
 // knocks the ship: 0 would be like hitting a wall at the same speed
 constexpr double RICOCHET_INVERSE_MASS = 2.0;
 
+// The capture field's pull (see capturePull()) on ricochets in it, in units per
+// tick per tick
+constexpr double CAPTURE_PULL = 0.05;
+
 // Impacts (see bounceShip()) slower than this don't weaken the shield, e.g.
 // when the ship is thrust against a wall
 constexpr double SHIELD_DAMAGE_MIN_SPEED = 0.02;
@@ -192,6 +196,9 @@ void GameModel::initialise(const std::string& levelFileName)
     m_levelIntroduction.clear();
     m_allDynamicGameShapes.clear();
     m_ricochetHits.clear();
+    m_captureTicksLeft = 0;
+    m_captureCharge = 1.0;
+    m_capturedRicochets = 0;
     m_gravityFields.clear();
 
     m_shipModel = newShipModel();
@@ -462,6 +469,7 @@ void GameModel::moveRicochet(const std::shared_ptr<GameShape>& rock)
             velocity += gravityPull(*other, shape.getPosX(), shape.getPosY());
         }
     }
+    velocity += capturePull(QPointF(shape.getPosX(), shape.getPosY()));
     shape.setVelocity(velocity);
 
     const double speed = std::hypot(velocity.x(), velocity.y());
@@ -515,10 +523,92 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
     }
     const auto& ship = m_shipModel->shipGameShape();
     if (ship->isVisible() && rock->intersectCheck(ship)) {
-        ricochetHitsShip(rock);
+        const QPointF position(rock->getPosX(), rock->getPosY());
+        if (captureActive() && inCaptureAngle(position)) {
+            // Taken on board
+            rock->setIsActive(false);
+            rock->setVisible(false);
+            ++m_capturedRicochets;
+            m_ricochetHits.push_back({ RicochetHit::Target::Captured, position });
+        } else {
+            ricochetHitsShip(rock);
+        }
         return true;
     }
     return false;
+}
+
+bool GameModel::inCaptureAngle(QPointF point) const
+{
+    const auto& ship = *m_shipModel;
+    const QPointF offset = point - QPointF(ship.x(), ship.y());
+    const double distance = std::hypot(offset.x(), offset.y());
+    if (distance < 1e-9) {
+        return false;
+    }
+    // The ship's direction: its rotation is anticlockwise from up, and y is down
+    const QPointF forward(-utils::sine(ship.rotation()), -utils::cosine(ship.rotation()));
+    const double cosine = QPointF::dotProduct(offset, forward) / distance;
+    return cosine >= std::cos(CAPTURE_HALF_ANGLE * std::numbers::pi / 180.0);
+}
+
+QPointF GameModel::capturePull(QPointF point) const
+{
+    if (!captureActive() || !inCaptureAngle(point)) {
+        return {};
+    }
+    const QPointF towards = QPointF(m_shipModel->x(), m_shipModel->y()) - point;
+    const double distance = std::hypot(towards.x(), towards.y());
+    if (distance > CAPTURE_FAR) {
+        return {};
+    }
+    return towards / distance * CAPTURE_PULL;
+}
+
+void GameModel::activateCapture()
+{
+    if (m_captureTicksLeft == 0 && m_captureCharge >= 1.0) {
+        m_captureTicksLeft = static_cast<int>(std::lround(CAPTURE_SECONDS * TICKS_PER_SECOND));
+    }
+}
+
+void GameModel::tickCapture()
+{
+    const double captureTicks = CAPTURE_SECONDS * TICKS_PER_SECOND;
+    if (m_captureTicksLeft > 0) {
+        --m_captureTicksLeft;
+        m_captureCharge = m_captureTicksLeft / captureTicks;
+    } else if (m_captureCharge < 1.0) {
+        m_captureCharge
+            = std::min(m_captureCharge + 1.0 / (CAPTURE_RECHARGE_SECONDS * TICKS_PER_SECOND), 1.0);
+        // (Allowing for rounding, so it's ready after exactly the recharge time)
+        if (m_captureCharge > 1.0 - 1e-9) {
+            m_captureCharge = 1.0;
+        }
+    }
+}
+
+bool GameModel::captureActive() const
+{
+    return m_captureTicksLeft > 0;
+}
+
+double GameModel::captureCharge() const
+{
+    return m_captureCharge;
+}
+
+int GameModel::captureTicks() const
+{
+    if (!captureActive()) {
+        return 0;
+    }
+    return static_cast<int>(std::lround(CAPTURE_SECONDS * TICKS_PER_SECOND)) - m_captureTicksLeft;
+}
+
+int GameModel::capturedRicochets() const
+{
+    return m_capturedRicochets;
 }
 
 void GameModel::ricochetHitsShip(const std::shared_ptr<GameShape>& rock)
@@ -727,6 +817,11 @@ void GameModel::tick()
         });
     }
     m_shipModel->tick(m_gameState == GameState::Exploding);
+    if (m_gameState == GameState::Running) {
+        tickCapture();
+    } else if (m_gameState == GameState::Exploding) {
+        m_captureTicksLeft = 0;
+    }
 
     for (const auto& shape : m_allDynamicGameShapes) {
         shape->tickImplosion();

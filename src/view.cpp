@@ -10,6 +10,7 @@
 #include <QFontDatabase>
 #include <QFontMetricsF>
 #include <QPainter>
+#include <QPolygonF>
 #include <QAbstractTextDocumentLayout>
 #include <QRadialGradient>
 #include <QTextBlock>
@@ -19,6 +20,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <numbers>
 
 namespace marengo {
 namespace amaze {
@@ -112,6 +114,24 @@ const QColor INTRO_TEXT_COLOUR = PANEL_VALUE_COLOUR;
 // The panel is a little translucent, so the level shows faintly through it
 constexpr int INTRO_BACKGROUND_ALPHA = 230;
 
+// The capture field's bar: blue while it's on, dull amber while it's
+// recharging, and the usual fill when it's ready
+const QColor CAPTURE_ACTIVE_BAR_COLOUR(20, 50, 140);
+const QColor CAPTURE_RECHARGING_BAR_COLOUR(90, 60, 0);
+// The status panel's label for the number of ricochets the ship has captured
+const char* const CAPTURED_LABEL = "Ballast:";
+
+// The capture field (see drawCaptureField()) is shown by CAPTURE_ARCS arcs
+// moving in from its far edge to the ship's nose at CAPTURE_ARC_SPEED units
+// per tick, fading in and out at the edges, in CAPTURE_ARC_COLOUR at its
+// most opaque. It fades out over its last CAPTURE_FADE_TICKS.
+constexpr int CAPTURE_ARCS = 4;
+constexpr double CAPTURE_ARC_SPEED = 0.4;
+const QColor CAPTURE_ARC_COLOUR(30, 60, 200, 150);
+constexpr double CAPTURE_ARC_THICKNESS = 2.0; // in arena units
+constexpr int CAPTURE_FADE_TICKS = 30;
+constexpr double CAPTURE_ARC_STEP_DEGREES = 3.0;
+
 // The ship's systems, which are shown but never change
 struct SystemStatus {
     const char* label;
@@ -124,8 +144,13 @@ const SystemStatus SYSTEMS[] = {
     { "Weapons:", "DEPLETED", PANEL_DEPLETED_COLOUR },
     { "Escape pod:", "MALFUNCTION", PANEL_FAULT_COLOUR },
 };
-const char* const READING_LABELS[]
-    = { "Shield:", "Thrust:", "Velocity:", "Bearing:", "Gravitational field:" };
+const char* const READING_LABELS[] = { "Shield:",
+                                       "Thrust:",
+                                       "Velocity:",
+                                       "Bearing:",
+                                       "Gravitational field:",
+                                       "Capture field:",
+                                       CAPTURED_LABEL };
 // The widest values each reading is expected to show, so the panel doesn't
 // change size
 const char* const WIDEST_READINGS[] = { "888.8 m/s", "888°", "888%" };
@@ -277,6 +302,10 @@ void View::draw(QPainter& painter, const QSizeF& canvasSize) const
         // (Imploding shapes are inactive, but still drawn until they've gone)
         if (shape->isVisible() && (shape->IsActive() || shape->isImploding())) {
             drawShape(painter, arenaTransform, *shape);
+        }
+        // The capture field goes just under the ship
+        if (shape == ship.shipGameShape()) {
+            drawCaptureField(painter, arenaTransform);
         }
         // Gravity fields go just above the background grid, so under
         // decorations and the ship
@@ -549,6 +578,18 @@ void View::drawStatusPanel(QPainter& painter) const
     row(READING_LABELS[4],
         QString::fromStdString(std::format("{:.0f}%", gravityPercent)),
         PANEL_VALUE_COLOUR);
+
+    // The capture field's charge, which empties while it's on, then refills
+    const double charge = m_model.captureCharge();
+    barRow(
+        READING_LABELS[5],
+        charge,
+        m_model.captureActive() ? CAPTURE_ACTIVE_BAR_COLOUR
+            : charge < 1.0      ? CAPTURE_RECHARGING_BAR_COLOUR
+                                : BAR_FILL_COLOUR);
+    row(READING_LABELS[6],
+        QString::number(m_model.capturedRicochets()),
+        PANEL_VALUE_COLOUR);
     divider();
 
     for (const auto& system : SYSTEMS) {
@@ -596,6 +637,46 @@ void View::drawShape(QPainter& painter, const QTransform& arenaTransform, const 
             Qt::RoundCap));
         painter.drawLine(transform.map(QLineF(sl.x0, sl.y0, sl.x1, sl.y1)));
     }
+}
+
+void View::drawCaptureField(QPainter& painter, const QTransform& arenaTransform) const
+{
+    const auto& ship = m_model.shipModel();
+    if (!m_model.captureActive() || !ship.shipGameShape()->isVisible()) {
+        return;
+    }
+    const int ticks = m_model.captureTicks();
+    const int ticksLeft
+        = static_cast<int>(std::lround(CAPTURE_SECONDS * TICKS_PER_SECOND)) - ticks;
+    const double fade = std::min(static_cast<double>(ticksLeft) / CAPTURE_FADE_TICKS, 1.0);
+
+    // The ship's direction (its rotation is anticlockwise from up; y is down)
+    const double rotation = ship.rotation() * std::numbers::pi / 180.0;
+    const QPointF centre(ship.x(), ship.y());
+    const double depth = CAPTURE_FAR - CAPTURE_NEAR;
+    const double spacing = depth / CAPTURE_ARCS;
+    const double travelled = std::fmod(ticks * CAPTURE_ARC_SPEED, spacing);
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setBrush(Qt::NoBrush);
+    const double scale = std::sqrt(std::abs(arenaTransform.determinant()));
+    for (int i = 0; i < CAPTURE_ARCS; ++i) {
+        // How far in from the far edge it's come, from 0 to 1
+        const double progress = (i * spacing + travelled) / depth;
+        const double radius = CAPTURE_FAR - progress * depth;
+        QColor colour = CAPTURE_ARC_COLOUR;
+        colour.setAlphaF(colour.alphaF() * std::sin(std::numbers::pi * progress) * fade);
+        painter.setPen(QPen(colour, CAPTURE_ARC_THICKNESS * scale, Qt::SolidLine, Qt::RoundCap));
+        QPolygonF arc;
+        for (double angle = -CAPTURE_HALF_ANGLE; angle <= CAPTURE_HALF_ANGLE + 1e-9;
+             angle += CAPTURE_ARC_STEP_DEGREES) {
+            const double a = rotation + angle * std::numbers::pi / 180.0;
+            arc << arenaTransform.map(centre + QPointF(-std::sin(a), -std::cos(a)) * radius);
+        }
+        painter.drawPolyline(arc);
+    }
+    painter.restore();
 }
 
 void View::drawGravityFields(QPainter& painter, const QTransform& arenaTransform) const

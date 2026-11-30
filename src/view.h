@@ -47,6 +47,8 @@ private:
     // A box in the status panel's style
     void drawPanelBox(QPainter& painter, const QRectF& rect, const QColor& background) const;
     void drawStatusPanel(QPainter& painter) const;
+    // The capture field's arcs, in front of the ship, while it's active
+    void drawCaptureField(QPainter& painter, const QTransform& arenaTransform) const;
     // Before the level starts: "Get Ready", or the level's introduction
     void drawGetReady(QPainter& painter, const QPointF& centre, const QSizeF& canvasSize) const;
     // The level's introduction (with its title), in a panel. Returns the

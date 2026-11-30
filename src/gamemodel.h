@@ -30,6 +30,17 @@ namespace amaze {
 // tuned for this rate.
 constexpr int TICKS_PER_SECOND = 120;
 
+// The capture field (see GameModel::activateCapture()) lasts this long once
+// activated, and then takes this long to recharge before it can be used again
+constexpr double CAPTURE_SECONDS = 2.0;
+constexpr double CAPTURE_RECHARGE_SECONDS = 2.0 * CAPTURE_SECONDS;
+// The field is a cone in front of the ship, this many degrees either side of
+// the ship's direction, reaching from its nose out to a ship's length (39
+// units) beyond it. Distances are from the ship's centre.
+constexpr double CAPTURE_HALF_ANGLE = 30.0;
+constexpr double CAPTURE_NEAR = 20.0;
+constexpr double CAPTURE_FAR = CAPTURE_NEAR + 39.0;
+
 enum class GameState {
     GetReady, // level loaded, about to start
     Running, // normal operation
@@ -61,7 +72,8 @@ struct GravityDebris {
 struct RicochetHit {
     enum class Target {
         Breakable, // which it broke
-        Ship // which it damaged and knocked
+        Ship, // which it damaged and knocked
+        Captured // by the ship's capture field
     };
     Target target;
     QPointF position; // the ricochet's
@@ -133,6 +145,19 @@ public:
     // Debris falling into each object with gravity
     const std::vector<GravityField>& gravityFields() const;
 
+    // The capture field: activating it (if it's fully charged) switches it on
+    // for CAPTURE_SECONDS, while which ricochets in front of the ship are
+    // pulled towards it, and are captured rather than doing damage if they
+    // hit it from in front. It then recharges over CAPTURE_RECHARGE_SECONDS.
+    void activateCapture();
+    bool captureActive() const;
+    // From 1 (fully charged, so it can be used) down to 0 as it's used, and
+    // back up as it recharges
+    double captureCharge() const;
+    // Ticks since the capture field was activated (while it's active)
+    int captureTicks() const;
+    // How many ricochets the ship has captured
+    int capturedRicochets() const;
 private:
     std::string m_dataPath { "" };
 
@@ -173,6 +198,15 @@ private:
     // makes it implode, doing whatever damage it does
     bool ricochetHit(const std::shared_ptr<GameShape>& shape);
     void ricochetHitsShip(const std::shared_ptr<GameShape>& shape);
+    // Whether a point is within the capture field's angle of the ship's direction
+    bool inCaptureAngle(QPointF point) const;
+    // The capture field's pull on a ricochet at the point (zero if it's not
+    // active or the point isn't in the field)
+    QPointF capturePull(QPointF point) const;
+    void tickCapture();
+    int m_captureTicksLeft { 0 }; // while it's active
+    double m_captureCharge { 1.0 };
+    int m_capturedRicochets { 0 };
     // As shipContact(), for a shape touching walls (only)
     std::optional<Shape::Contact> wallContact(const GameShape& shape) const;
     bool touchesWall(const GameShape& shape) const;

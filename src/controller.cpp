@@ -152,6 +152,14 @@ void Controller::registerControlHandlers()
         }
     });
 
+    // Capture field
+    m_shell.registerControlHandler(KeyControls::CAPTURE, [&](const bool isKeyDown, const float) {
+        if (isKeyDown) {
+            startPlayIfReady();
+            m_gameModel.activateCapture();
+        }
+    });
+
     // Menu
     m_shell.registerControlHandler(KeyControls::MENU, [&](const bool, const float) {
         m_gameModel.setGameState(GameState::Menu);
@@ -467,6 +475,9 @@ void Controller::ricochetHits()
 {
     for (const RicochetHit& hit : m_gameModel.takeRicochetHits()) {
         switch (hit.target) {
+            case RicochetHit::Target::Captured:
+                m_audio.soundPlay("collect");
+                break;
             case RicochetHit::Target::Breakable:
                 m_audio.soundPlay("breakable");
                 m_gameModel.setBreakableExploding(true, hit.position);

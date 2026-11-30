@@ -17,6 +17,7 @@ enum class KeyControls {
     PAUSE,
     MENU,
     START, // any other key or button; starts play when waiting to start
+    CAPTURE, // switch on the capture field (Z, or the gamepad's left trigger)
 };
 
 enum class MenuType {

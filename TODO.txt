@@ -3,7 +3,7 @@
 
 * The ship should be able to capture small moving rock "bullets" by a, say, 45° cone
   in front of it which has a strong gravitational field. This will be activated
-  by the left trigger on the gamepad, or the 'a' key.
+  by the left trigger on the gamepad, or the 'z' key.
 
 * If an object of this type hits the ship, it will take an amount of damage
   proportional to the "bullet"'s velocity, unless the ship has the capture
@@ -15,6 +15,10 @@
   envisage "enemies" (in the game context, some form of rock ejector) which
   will periodically fire "bullet" rocks, and these will be destroyable by
   the user re-ejecting / firing rocks at them.
+
+* Add a help screen, explaining the controls (keyboard and gamepad, including
+  the capture field: 'z' or the left trigger) and the status panel's readings
+  (e.g. the capture field's charge, and ballast: the ricochets captured)
 
 * Log level in cfg file
 
