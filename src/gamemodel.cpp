@@ -30,6 +30,13 @@ constexpr double BOUNCE_FRICTION = 0.2;
 constexpr double PUSH_OUT_STEP = 0.25;
 constexpr int MAX_PUSH_OUT_STEPS = 40;
 
+// Special objects which ricochet (see moveRicochet()) move in steps of no more
+// than this, so they can't jump over a wall in one tick. If one is touching a
+// wall after bouncing (e.g. it spun into it), it's pushed clear in steps of
+// PUSH_OUT_STEP, up to a limit.
+constexpr double RICOCHET_MAX_STEP = 2.0;
+constexpr int RICOCHET_MAX_PUSH_OUT_STEPS = 40;
+
 // Impacts (see bounceShip()) slower than this don't weaken the shield, e.g.
 // when the ship is thrust against a wall
 constexpr double SHIELD_DAMAGE_MIN_SPEED = 0.02;
@@ -68,7 +75,8 @@ bool isObstacle(GameShapeType type)
 // ship is out of its range
 QPointF gravityPull(const GameShape& shape, double shipX, double shipY)
 {
-    if (shape.getGameShapeType() != GameShapeType::SPECIAL || shape.getGravity() == 0.f) {
+    if (shape.getGameShapeType() != GameShapeType::SPECIAL || shape.getGravity() == 0.f
+        || !shape.IsActive()) {
         return {};
     }
     double xDiff = shape.getPosX() - shipX;
@@ -399,6 +407,82 @@ bool GameModel::pushShipClear()
     return !shipTouchesObstacle();
 }
 
+std::optional<Shape::Contact> GameModel::wallContact(const GameShape& shape) const
+{
+    QPointF pointSum;
+    QPointF normalSum;
+    int touching = 0;
+    for (const auto& obj : m_allDynamicGameShapes) {
+        if (!obj->IsActive() || obj->getGameShapeType() != GameShapeType::OBSTRUCTION) {
+            continue;
+        }
+        if (auto contact = shape.contact(obj)) {
+            pointSum += contact->point;
+            normalSum += contact->normal;
+            ++touching;
+        }
+    }
+    double length = std::hypot(normalSum.x(), normalSum.y());
+    if (touching == 0 || length < 1e-9) {
+        return std::nullopt;
+    }
+    return Shape::Contact { pointSum / touching, normalSum / length };
+}
+
+bool GameModel::touchesWall(const GameShape& shape) const
+{
+    for (const auto& obj : m_allDynamicGameShapes) {
+        if (obj->IsActive() && obj->getGameShapeType() == GameShapeType::OBSTRUCTION
+            && shape.intersectCheck(obj)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void GameModel::moveRicochet(GameShape& shape)
+{
+    QPointF velocity = shape.getVelocity();
+    for (const auto& other : m_allDynamicGameShapes) {
+        if (other.get() != &shape) {
+            velocity += gravityPull(*other, shape.getPosX(), shape.getPosY());
+        }
+    }
+
+    const double speed = std::hypot(velocity.x(), velocity.y());
+    const int steps = std::max(1, static_cast<int>(std::ceil(speed / RICOCHET_MAX_STEP)));
+    for (int step = 0; step < steps; ++step) {
+        const QPointF from(shape.getPosX(), shape.getPosY());
+        const QPointF to = from + velocity / steps;
+        shape.setPos(to.x(), to.y());
+        if (!touchesWall(shape)) {
+            continue;
+        }
+        // Bounce off the wall: unlike the ship, it keeps all its speed
+        if (auto contact = wallContact(shape)) {
+            const double towards = QPointF::dotProduct(velocity, contact->normal);
+            if (towards < 0.0) {
+                velocity -= contact->normal * (2.0 * towards);
+            }
+        } else {
+            // Touching walls on opposite sides (e.g. in a narrow gap)
+            velocity = -velocity;
+        }
+        shape.setPos(from.x(), from.y());
+        // It may still be touching, e.g. having spun into the wall
+        for (int n = 0; n < RICOCHET_MAX_PUSH_OUT_STEPS; ++n) {
+            auto contact = wallContact(shape);
+            if (!contact) {
+                break;
+            }
+            shape.setPos(
+                shape.getPosX() + contact->normal.x() * PUSH_OUT_STEP,
+                shape.getPosY() + contact->normal.y() * PUSH_OUT_STEP);
+        }
+    }
+    shape.setVelocity(velocity);
+}
+
 Impact GameModel::bounceShip()
 {
     auto& ship = *m_shipModel;
@@ -552,11 +636,22 @@ void GameModel::tick()
     m_shipModel->tick(m_gameState == GameState::Exploding);
 
     for (const auto& shape : m_allDynamicGameShapes) {
-        if (shape->getGameShapeType() == GameShapeType::SPECIAL
-            && m_gameState == GameState::Running) {
-            shape->move();
+        if (shape->getGameShapeType() != GameShapeType::SPECIAL || !shape->IsActive()) {
+            continue;
         }
-        if (shape->getGameShapeType() == GameShapeType::SPECIAL && shape->getGravity() != 0.f) {
+        if (m_gameState == GameState::Running) {
+            shape->move();
+            if (shape->ricochets()) {
+                moveRicochet(*shape);
+            }
+            if (shape->ageOneTick()) {
+                // Its time to live is up. (TODO: a small implosion.)
+                shape->setIsActive(false);
+                shape->setVisible(false);
+                continue;
+            }
+        }
+        if (shape->getGravity() != 0.f) {
 
             if (shape->getScale() >= 1.01f) {
                 shape->setPulsateAmount(-0.001f);
@@ -574,7 +669,9 @@ void GameModel::tick()
         }
     }
     for (auto& field : m_gravityFields) {
-        tickGravityField(field);
+        if (field.shape->IsActive()) {
+            tickGravityField(field);
+        }
     }
 }
 

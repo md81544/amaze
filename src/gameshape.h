@@ -65,6 +65,17 @@ public:
     const std::vector<std::pair<double, double>>& getPathOffsets() const;
     double getPathSpeed() const;
     bool getPathLoops() const;
+    // Moving freely (see LEVEL_FORMAT.md), rather than with the deltas or a
+    // path: it bounces off walls and is pulled by gravity, which GameModel
+    // does, as it knows about the walls. move() only spins it. The velocity
+    // is in units per tick. ticksToLive, if given, is how many ticks it has
+    // until it expires.
+    void setRicochet(QPointF velocity, std::optional<int> ticksToLive);
+    bool ricochets() const;
+    QPointF getVelocity() const;
+    void setVelocity(QPointF velocity);
+    // Counts down its time to live, if it has one; returns true once it's expired
+    bool ageOneTick();
 
 private:
     bool m_isActive { true };
@@ -96,6 +107,11 @@ private:
     // How far along the path it is, and which way it's going
     double m_pathDistance { 0.0 };
     bool m_pathForwards { true };
+
+    // Moving freely (see setRicochet())
+    bool m_ricochets { false };
+    QPointF m_velocity;
+    std::optional<int> m_ticksToLive;
 };
 
 } // namespace amaze

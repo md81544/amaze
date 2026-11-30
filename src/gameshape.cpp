@@ -47,6 +47,14 @@ void GameShape::move()
         m_originalY = getPosY();
     }
 
+    if (m_ricochets) {
+        // GameModel moves it
+        if (m_rotationDelta != 0.0f) {
+            rotate(m_rotationDelta);
+        }
+        return;
+    }
+
     if (hasPath()) {
         moveAlongPath();
         if (m_rotationDelta != 0.0f) {
@@ -217,6 +225,39 @@ std::pair<double, double> GameShape::pathOffsetAt(double distance) const
         }
     }
     return m_pathPoints.back();
+}
+
+void GameShape::setRicochet(QPointF velocity, std::optional<int> ticksToLive)
+{
+    m_ricochets = true;
+    m_velocity = velocity;
+    m_ticksToLive = ticksToLive;
+}
+
+bool GameShape::ricochets() const
+{
+    return m_ricochets;
+}
+
+QPointF GameShape::getVelocity() const
+{
+    return m_velocity;
+}
+
+void GameShape::setVelocity(QPointF velocity)
+{
+    m_velocity = velocity;
+}
+
+bool GameShape::ageOneTick()
+{
+    if (!m_ticksToLive.has_value()) {
+        return false;
+    }
+    if (*m_ticksToLive > 0) {
+        --*m_ticksToLive;
+    }
+    return *m_ticksToLive == 0;
 }
 
 float GameShape::getPulsateAmount() const

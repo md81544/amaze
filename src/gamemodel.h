@@ -142,6 +142,13 @@ private:
     // Shape::contact())
     std::optional<Shape::Contact> shipContact() const;
     bool shipTouchesObstacle() const;
+    // Moves a special object which ricochets (see GameShape::setRicochet())
+    // one tick, bouncing it off walls without losing speed, under the pull of
+    // other objects' gravity
+    void moveRicochet(GameShape& shape);
+    // As shipContact(), for a shape touching walls (only)
+    std::optional<Shape::Contact> wallContact(const GameShape& shape) const;
+    bool touchesWall(const GameShape& shape) const;
     // Moves the ship away from obstacles it's touching, until it's clear or
     // has moved a limited distance. Returns true if it's clear.
     bool pushShipClear();

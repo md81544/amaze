@@ -1,10 +1,13 @@
 #include "levelfile.h"
 #include "exceptions.h"
+#include "gamemodel.h" // TICKS_PER_SECOND
 #include "levelformat.h"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <fstream>
+#include <numbers>
 #include <sstream>
 
 namespace marengo {
@@ -39,6 +42,8 @@ constexpr Appearance BREAKABLE { 255, 150, 50, mgo::levelformat::DEFAULT_BREAKAB
 // Slightly lighter than the background grid (see GameModel::initialise())
 constexpr Appearance DECORATION { 0, 90, 0, mgo::levelformat::DEFAULT_DECORATION_THICKNESS };
 constexpr Appearance SPECIAL { 255, 172, 163, mgo::levelformat::DEFAULT_SPECIAL_OBJECT_THICKNESS };
+// Special objects which ricochet around (e.g. rocks)
+constexpr Appearance RICOCHET { 200, 170, 120, mgo::levelformat::DEFAULT_SPECIAL_OBJECT_THICKNESS };
 constexpr Appearance EXIT { 52, 213, 235, mgo::levelformat::DEFAULT_EXIT_THICKNESS };
 constexpr Appearance FUEL { 255, 255, 0, mgo::levelformat::DEFAULT_FUEL_THICKNESS };
 
@@ -153,7 +158,19 @@ LevelData readJsonLevel(const std::string& contents)
             }
             special->setPath(std::move(offsets), m.path->speed, m.path->loop);
         }
-        addLines(*special, m.lines, SPECIAL);
+        if (m.ricochet.has_value()) {
+            // The format's angles are anticlockwise from up, and y is down
+            const double radians = m.ricochet->angle * std::numbers::pi / 180.0;
+            const QPointF velocity
+                = QPointF(-std::sin(radians), -std::cos(radians)) * m.ricochet->speed;
+            std::optional<int> ticksToLive;
+            if (m.ricochet->timeToLive > 0) {
+                ticksToLive = std::max(
+                    1, static_cast<int>(std::lround(m.ricochet->timeToLive * TICKS_PER_SECOND)));
+            }
+            special->setRicochet(velocity, ticksToLive);
+        }
+        addLines(*special, m.lines, m.ricochet.has_value() ? RICOCHET : SPECIAL);
         addObject(level, special); // makes its lines relative to its centre
     }
     return level;
