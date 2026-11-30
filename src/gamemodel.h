@@ -209,9 +209,10 @@ private:
     void ricochetHitsShip(const std::shared_ptr<GameShape>& shape);
     // Whether a point is within the capture field's angle of the ship's direction
     bool inCaptureAngle(QPointF point) const;
-    // The capture field's pull on a ricochet at the point (zero if it's not
-    // active or the point isn't in the field)
-    QPointF capturePull(QPointF point) const;
+    // The velocity of a ricochet at the point after a tick in the capture
+    // field: slowed relative to the ship, and pulled towards its nose (the
+    // same velocity if the field isn't on, or the point isn't in it)
+    QPointF captureVelocity(QPointF point, QPointF velocity) const;
     void tickCapture();
     bool m_captureOn { false };
     int m_captureTicks { 0 };

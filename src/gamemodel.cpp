@@ -48,7 +48,11 @@ constexpr double RICOCHET_INVERSE_MASS = 2.0;
 // Fired ballast (see fireBallast()) starts this far clear of the ship's nose
 constexpr double FIRE_CLEARANCE = 2.0;
 
-// The capture field's pull (see capturePull()) on ricochets in it, in units per
+// The capture field (see captureVelocity()) slows ricochets in it, relative
+// to the ship, keeping this proportion of their speed each tick, so it can
+// reel them in rather than slinging them round...
+constexpr double CAPTURE_DAMPING = 0.92;
+// ...and pulls them towards the ship's nose, in units per
 // tick per tick
 constexpr double CAPTURE_PULL = 0.1;
 
@@ -474,7 +478,17 @@ void GameModel::moveRicochet(const std::shared_ptr<GameShape>& rock)
         }
     }
     if (!shape.isLeavingShip()) {
-        velocity += capturePull(QPointF(shape.getPosX(), shape.getPosY()));
+        // Once the capture field has hold of a ricochet, it keeps it (see
+        // ricochetHit()) while the field's on and the ricochet's within its reach
+        const QPointF position(shape.getPosX(), shape.getPosY());
+        const QPointF captured = captureVelocity(position, velocity);
+        const QPointF offset = position - QPointF(m_shipModel->x(), m_shipModel->y());
+        if (captured != velocity) {
+            shape.setCaught(true);
+        } else if (!captureActive() || std::hypot(offset.x(), offset.y()) > CAPTURE_FAR) {
+            shape.setCaught(false);
+        }
+        velocity = captured;
     }
     shape.setVelocity(velocity);
 
@@ -540,7 +554,7 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
     }
     if (ship->isVisible() && rock->intersectCheck(ship)) {
         const QPointF position(rock->getPosX(), rock->getPosY());
-        if (captureActive() && inCaptureAngle(position)) {
+        if (captureActive() && (inCaptureAngle(position) || rock->isCaught())) {
             // Taken on board, as ballast
             rock->setIsActive(false);
             rock->setVisible(false);
@@ -568,17 +582,29 @@ bool GameModel::inCaptureAngle(QPointF point) const
     return cosine >= std::cos(CAPTURE_HALF_ANGLE * std::numbers::pi / 180.0);
 }
 
-QPointF GameModel::capturePull(QPointF point) const
+QPointF GameModel::captureVelocity(QPointF point, QPointF velocity) const
 {
     if (!captureActive() || !inCaptureAngle(point)) {
-        return {};
+        return velocity;
     }
-    const QPointF towards = QPointF(m_shipModel->x(), m_shipModel->y()) - point;
+    const auto& ship = *m_shipModel;
+    const QPointF centre(ship.x(), ship.y());
+    const QPointF offset = point - centre;
+    if (std::hypot(offset.x(), offset.y()) > CAPTURE_FAR) {
+        return velocity;
+    }
+    // Slowed relative to the ship (which moves by -(dX, dY) each tick), so
+    // it's carried along with it
+    const QPointF shipVelocity(-ship.dX(), -ship.dY());
+    velocity = shipVelocity + (velocity - shipVelocity) * CAPTURE_DAMPING;
+    // Pulled towards the nose, so it arrives within the field's angle
+    const QPointF forward(-utils::sine(ship.rotation()), -utils::cosine(ship.rotation()));
+    const QPointF towards = centre + forward * CAPTURE_NEAR - point;
     const double distance = std::hypot(towards.x(), towards.y());
-    if (distance > CAPTURE_FAR) {
-        return {};
+    if (distance > 1e-9) {
+        velocity += towards / distance * CAPTURE_PULL;
     }
-    return towards / distance * CAPTURE_PULL;
+    return velocity;
 }
 
 void GameModel::setCaptureHeld(bool held)
@@ -648,6 +674,7 @@ bool GameModel::fireBallast()
     }
     rock->setVelocity(forward * FIRE_SPEED);
     rock->setLeavingShip(true);
+    rock->setCaught(false);
     rock->setIsActive(true);
     rock->setVisible(true);
     m_ballast.pop_back();

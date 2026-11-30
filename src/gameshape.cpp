@@ -294,6 +294,16 @@ bool GameShape::isLeavingShip() const
     return m_leavingShip;
 }
 
+void GameShape::setCaught(bool value)
+{
+    m_caught = value;
+}
+
+bool GameShape::isCaught() const
+{
+    return m_caught;
+}
+
 void GameShape::implode()
 {
     if (m_implosionTicks > 0 || !m_isActive) {

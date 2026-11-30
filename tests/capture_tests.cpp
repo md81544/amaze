@@ -385,3 +385,87 @@ TEST_CASE("Ballast can't be fired with a wall in the way")
     test.model().shipModel().setShipX(500);
     CHECK(test.model().fireBallast());
 }
+
+namespace {
+
+// A level with a rock coming at the ship (at (500, 500), pointing up) along
+// the given angle and speed, aimed at the point
+std::string approachLevel(double angle, double speed, QPointF aim)
+{
+    const double radians = angle * std::numbers::pi / 180.0;
+    const QPointF direction(-std::sin(radians), -std::cos(radians));
+    const QPointF start = aim - direction * 70;
+    return level(0, start.x(), start.y(), angle, speed);
+}
+
+// Runs until the rock hits something, switching the capture field on as the
+// rock comes within its reach
+std::optional<RicochetHit> runSwitchingOnAsItArrives(TestLevel& test)
+{
+    auto rock = test.shape("rock");
+    for (int tick = 0; tick < 5 * TICKS_PER_SECOND; ++tick) {
+        if (std::hypot(rock->getPosX() - 500, rock->getPosY() - 500) < CAPTURE_FAR + 10) {
+            test.model().setCaptureHeld(true);
+        }
+        test.model().tick();
+        auto hits = test.model().takeRicochetHits();
+        if (!hits.empty()) {
+            return hits[0];
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+TEST_CASE("The capture field slows a fast ricochet, reeling it in rather than slinging it")
+{
+    // Fast, straight at the nose
+    TestLevel test(approachLevel(180, 3, { 500, 440 }));
+    auto rock = test.shape("rock");
+    double speedAtCapture = 0;
+    std::optional<RicochetHit> hit;
+    for (int tick = 0; tick < 5 * TICKS_PER_SECOND && !hit; ++tick) {
+        test.model().setCaptureHeld(true);
+        speedAtCapture = speedOf(*rock);
+        test.model().tick();
+        auto hits = test.model().takeRicochetHits();
+        if (!hits.empty()) {
+            hit = hits[0];
+        }
+    }
+    REQUIRE(hit.has_value());
+    CHECK(hit->target == RicochetHit::Target::Captured);
+    CHECK(speedAtCapture < 2);
+}
+
+TEST_CASE("A ricochet the capture field has hold of is captured wherever it touches the ship")
+{
+    // Fast, clipping the corner of the field on its way past the ship's
+    // right wing. The field pulls it in, but it leaves the field's angle
+    // before reaching the nose, so it touches the wing.
+    TestLevel test(approachLevel(175, 3, { 525, 450 }));
+    const auto hit = runSwitchingOnAsItArrives(test);
+    REQUIRE(hit.has_value());
+    CHECK(hit->target == RicochetHit::Target::Captured);
+    CHECK(test.model().shield() == 1);
+}
+
+TEST_CASE("The capture field lets go of a ricochet when it's switched off")
+{
+    TestLevel test(approachLevel(180, 1, { 500, 440 }));
+    auto rock = test.shape("rock");
+    // Switched on as it arrives, until it has hold of it
+    int ticks = 0;
+    while (!rock->isCaught() && ticks++ < 5 * TICKS_PER_SECOND) {
+        if (std::hypot(rock->getPosX() - 500, rock->getPosY() - 500) < CAPTURE_FAR + 10) {
+            test.model().setCaptureHeld(true);
+        }
+        test.model().tick();
+    }
+    REQUIRE(rock->isCaught());
+    test.model().setCaptureHeld(false);
+    test.model().tick();
+    CHECK_FALSE(rock->isCaught());
+}
+
