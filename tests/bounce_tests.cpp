@@ -69,7 +69,8 @@ void tick(GameModel& model)
     model.tick();
     auto [collideeType, collider] = model.collisionDetect();
     if (collider && collideeType == GameShapeType::SHIP
-        && collider->getGameShapeType() == GameShapeType::OBSTRUCTION) {
+        && (collider->getGameShapeType() == GameShapeType::OBSTRUCTION
+            || collider->getGameShapeType() == GameShapeType::BREAKABLE)) {
         model.shieldImpact(model.bounceShip());
     }
 }
@@ -393,4 +394,61 @@ TEST_CASE("Fuel is only collided with when the shield needs recharging")
     auto [weakType, weakCollider] = model.collisionDetect();
     REQUIRE(weakCollider != nullptr);
     CHECK(weakCollider->getGameShapeType() == GameShapeType::FUEL);
+}
+
+TEST_CASE("The ship bounces off a breakable, as off a wall, without breaking it")
+{
+    // A long breakable along y = 100
+    TestLevel level(R"({ "formatVersion": 2, "ship": { "x": 0, "y": 0 },
+      "breakables": [ { "lines": [ { "points": [[-5000, 100], [5000, 100]] } ] } ] })");
+    GameModel& model = level.model();
+    auto& ship = model.shipModel();
+    // Moving down towards it. (The ship moves by -(dX, dY) each tick.)
+    ship.setDy(-1.0);
+    for (int n = 0; n < 240; ++n) {
+        tick(model);
+    }
+    CHECK(model.shield() < 1.0);
+    CHECK(ship.dY() > 0.0); // bounced back up
+    CHECK(ship.y() < 100.0);
+    std::shared_ptr<marengo::amaze::GameShape> breakable;
+    for (const auto& shape : model.getAllDynamicObjects()) {
+        if (shape->getGameShapeType() == GameShapeType::BREAKABLE) {
+            breakable = shape;
+        }
+    }
+    REQUIRE(breakable);
+    CHECK(breakable->IsActive());
+}
+
+TEST_CASE("The ship's exhaust doesn't break breakables")
+{
+    // A breakable just behind the ship (which points up), where its exhaust
+    // reaches
+    TestLevel level(R"({ "formatVersion": 2, "ship": { "x": 0, "y": 0 },
+      "breakables": [ { "lines": [ { "points": [[-100, 30], [100, 30]] } ] } ] })");
+    GameModel& model = level.model();
+    auto& ship = model.shipModel();
+    ship.setIsAccelerating(true, 15.f / 1000.f);
+    std::shared_ptr<marengo::amaze::GameShape> breakable;
+    for (const auto& shape : model.getAllDynamicObjects()) {
+        if (shape->getGameShapeType() == GameShapeType::BREAKABLE) {
+            breakable = shape;
+        }
+    }
+    REQUIRE(breakable);
+    bool exhaustTouched = false;
+    for (int n = 0; n < 120; ++n) {
+        // Held where it is
+        ship.setShipX(0);
+        ship.setShipY(0);
+        ship.setDx(0);
+        ship.setDy(0);
+        tick(model);
+        exhaustTouched = exhaustTouched || ship.flamesGameShape()->intersectCheck(breakable);
+        auto [collideeType, collider] = model.collisionDetect();
+        CHECK(collider == nullptr);
+    }
+    CHECK(exhaustTouched);
+    CHECK(breakable->IsActive());
 }

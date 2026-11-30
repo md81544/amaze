@@ -433,25 +433,20 @@ void Controller::render(QPainter& painter, const QSizeF& canvasSize)
 void Controller::collisionChecks()
 {
     // Collision detection
-    auto colliderTuple = m_gameModel.collisionDetect();
-    // collider is a tuple of GameShapeType and shared_ptr<GameShape>
-    std::shared_ptr<GameShape> collider = std::get<std::shared_ptr<GameShape>>(colliderTuple);
-    GameShapeType collideeType = std::get<GameShapeType>(colliderTuple);
+    // (Only the ship itself collides with anything)
+    std::shared_ptr<GameShape> collider = std::get<std::shared_ptr<GameShape>>(
+        m_gameModel.collisionDetect());
     if (collider) {
         switch (collider->getGameShapeType()) {
             case GameShapeType::EXIT:
-                if (collideeType != GameShapeType::FLAMES) {
-                    m_audio.soundPlay("success");
-                    m_gameModel.setGameState(GameState::Succeeded);
-                    levelCompleted();
-                }
+                m_audio.soundPlay("success");
+                m_gameModel.setGameState(GameState::Succeeded);
+                levelCompleted();
                 break;
             case GameShapeType::FUEL:
-                if (collideeType != GameShapeType::FLAMES) {
-                    m_audio.soundPlay("collect");
-                    collider->setIsActive(false);
-                    m_gameModel.rechargeShield(FUEL_SHIELD_RECHARGE);
-                }
+                m_audio.soundPlay("collect");
+                collider->setIsActive(false);
+                m_gameModel.rechargeShield(FUEL_SHIELD_RECHARGE);
                 break;
             case GameShapeType::KEY:
                 // currently an idea but not used
@@ -460,19 +455,9 @@ void Controller::collisionChecks()
                 break;
             case GameShapeType::OBSTRUCTION:
             case GameShapeType::SPECIAL:
-                if (collideeType != GameShapeType::FLAMES) {
-                    bounceShip();
-                }
-                break;
             case GameShapeType::BREAKABLE:
-                if (collideeType != GameShapeType::FLAMES) {
-                    // Bounce before it's destroyed, as only active objects
-                    // are bounced off
-                    bounceShip();
-                }
-                m_audio.soundPlay("breakable");
-                m_gameModel.setBreakableExploding();
-                collider->setIsActive(false); // Breakable objects can be destroyed
+                // (Only ricochets break breakables: to the ship they're walls)
+                bounceShip();
                 break;
             case GameShapeType::PRISONER:
                 // currently an idea but not used

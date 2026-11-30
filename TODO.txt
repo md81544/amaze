@@ -1,5 +1,6 @@
-* Make fired ballast the sole way of destroying breakable walls (at the moment
-  the ship's exhaust breaks them too).
+* Add ricochets to the levels whose breakables must be broken to reach the
+  exit, as only ricochets can break them now: levels 4 and 6-13 (and the test
+  levels 97-99). Level 5's breakable can be got round.
 
 * "Enemies" (in the game context, some form of rock ejector) which periodically
   fire ricochets, and which can be destroyed by firing ballast at them.

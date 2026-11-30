@@ -23,7 +23,7 @@ enum class GameShapeType {
     PRISONER,
     KEY,
     EXIT,
-    BREAKABLE, // acts like OBSTRUCTION, but is destroyed once hit
+    BREAKABLE, // acts like OBSTRUCTION, but a ricochet breaks it
     SPECIAL // can move, spin and/or pull the ship with gravity
 };
 

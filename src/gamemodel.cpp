@@ -375,14 +375,10 @@ std::tuple<GameShapeType, std::shared_ptr<GameShape>> GameModel::collisionDetect
             // ship is touching)
             continue;
         }
+        // (The ship's exhaust doesn't collide with anything: only ricochets
+        // break breakables)
         if (m_shipModel->shipGameShape()->intersectCheck(obj)) {
             return { GameShapeType::SHIP, obj };
-        }
-        if (m_shipModel->flamesGameShape()->isVisible()
-            && m_shipModel->flamesGameShape()->intersectCheck(obj)) {
-            if (obj->getGameShapeType() == GameShapeType::BREAKABLE) {
-                return { GameShapeType::FLAMES, obj };
-            }
         }
     }
     return { GameShapeType::NEUTRAL, nullptr };
