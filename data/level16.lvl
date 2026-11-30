@@ -2,7 +2,7 @@
   "formatVersion": 2,
   "title": "Cannonball Run",
   "introduction": "<p>You find yourself in a long, dark corridor.\nThe sound of an ejector pushing rock is\nuncomfortably close. Take it slow!</p>",
-  "ship": { "x": 132, "y": 125, "rotation": 272 },
+  "ship": { "x": 132, "y": 125, "rotation": 270 },
   "exit": { "x": 647, "y": 122 },
   "walls": [
     { "points": [[100, 100], [750, 100], [750, 200], [100, 200]], "closed": true },
