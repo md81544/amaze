@@ -97,6 +97,8 @@ GameShell::GameShell(
     QObject::connect(m_menu, &QDialog::finished, m_menu, [this](int result) {
         if (result == QDialog::Accepted) {
             m_menuState = MenuType::OK;
+        } else if (result == MenuDialog::RestartLevel) {
+            m_menuState = MenuType::Restart;
         } else if (result == MenuDialog::ExitGame) {
             m_menuState = MenuType::Exit;
         } else {
@@ -183,7 +185,8 @@ int GameShell::ticks() const
 MenuType GameShell::updateMenu(MenuType menuType)
 {
     // Open the menu dialog if necessary and report how it was closed
-    if (m_menuState == MenuType::OK || m_menuState == MenuType::Cancel) {
+    if (m_menuState == MenuType::OK || m_menuState == MenuType::Cancel
+        || m_menuState == MenuType::Restart) {
         auto rc = m_menuState;
         m_menuState = MenuType::None;
         return rc;
@@ -210,6 +213,11 @@ MenuType GameShell::updateMenu(MenuType menuType)
 void GameShell::updateMenuLevels(const LevelProgress& progress, const std::string& currentLevelFile)
 {
     m_menu->updateLevels(progress, currentLevelFile);
+}
+
+void GameShell::setMenuRestartAvailable(bool available)
+{
+    m_menu->setRestartAvailable(available);
 }
 
 void GameShell::processMenuInput()

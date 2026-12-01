@@ -349,6 +349,9 @@ void Controller::processMenu()
         m_view.stopSounds();
         // Which levels can be chosen, with the current one selected
         m_shell.updateMenuLevels(m_progress, m_gameModel.levelFileName());
+        // Nothing to restart if the level is loaded but play hasn't started,
+        // e.g. after dying or completing a level
+        m_shell.setMenuRestartAvailable(!m_levelStartPending);
     }
     m_shell.processMenuInput();
     // Adjust background music and rumble intensity immediately
@@ -359,8 +362,9 @@ void Controller::processMenu()
         m_shell.setRumbleIntensityPercent(rumblePercent);
         m_shell.rumble(RUMBLE_PREVIEW_INTENSITY, RUMBLE_PREVIEW_INTENSITY, RUMBLE_PREVIEW_MS);
     }
-    if (m_currentMenu == MenuType::OK || m_currentMenu == MenuType::Cancel) {
-        // User closed dialog with OK or Cancel. (Like the music volume, the
+    if (m_currentMenu == MenuType::OK || m_currentMenu == MenuType::Cancel
+        || m_currentMenu == MenuType::Restart) {
+        // User closed dialog with OK, Cancel or Restart Level. (Like the music volume, the
         // dead zone applies even on Cancel: these options take effect as
         // they're changed rather than on OK.)
         MenuResults results = m_shell.menuResults();
@@ -376,6 +380,10 @@ void Controller::processMenu()
                 loadLevel(results.levelFileToLoad);
                 m_levelStartPending = true;
             }
+        } else if (m_currentMenu == MenuType::Restart) {
+            // The current level from the start, whichever level is selected
+            loadLevel(m_gameModel.levelFileName());
+            m_levelStartPending = true;
         }
         m_currentMenu = MenuType::None;
         m_gameModel.shipModel().setVisible(true);

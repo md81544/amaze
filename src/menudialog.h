@@ -1,10 +1,11 @@
 #pragma once
 
 // Options / level selection dialog used by the Qt adapter. The dialog's
-// result is QDialog::Accepted (OK), QDialog::Rejected (Cancel), or
-// MenuDialog::ExitGame.
+// result is QDialog::Accepted (OK), QDialog::Rejected (Cancel),
+// MenuDialog::RestartLevel or MenuDialog::ExitGame.
 //
-// It has two tabs, Levels and Options, above OK / Cancel / Exit Game. It's
+// It has two tabs, Levels and Options, above OK / Cancel / Restart Level /
+// Exit Game. It's
 // styled like the in-game ship status panel (see palette.h).
 
 #include "controls.h"
@@ -33,6 +34,7 @@ class LevelProgress;
 class MenuDialog final : public QDialog {
 public:
     static constexpr int ExitGame = 2;
+    static constexpr int RestartLevel = 3;
 
     MenuDialog(const std::string& dataDir, const MenuResults& initialValues, QWidget* parent);
     // Current values; these update immediately as the user changes them
@@ -43,6 +45,9 @@ public:
     // Dims, and stops the player choosing, levels they can't play yet, and
     // selects the current level
     void updateLevels(const LevelProgress& progress, const std::string& currentLevelFile);
+    // Shows or hides Restart Level: there's nothing to restart if the level
+    // hasn't been started yet
+    void setRestartAvailable(bool available);
     // Call before showing the dialog: it opens on the Levels tab, with the
     // display option showing whether the game is full screen
     void prepareToShow(bool fullScreen);
@@ -82,6 +87,8 @@ private:
     void showTab(int index);
     // The rows of the current tab, top to bottom
     std::vector<QWidget*> rows() const;
+    // The buttons below the tabs, left to right, leaving out any hidden one
+    std::vector<QPushButton*> buttons() const;
     void updateFocusHighlight();
     // The first and last levels in the list which can be chosen
     int firstUnlockedRow() const;
@@ -103,6 +110,7 @@ private:
     QWidget* m_lastOption { nullptr };
     QPushButton* m_ok;
     QPushButton* m_cancel;
+    QPushButton* m_restartLevel;
     QPushButton* m_exitGame;
 };
 

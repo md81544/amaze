@@ -67,8 +67,8 @@ public:
     void processInput(bool paused);
 
     // Menu: call updateMenu() once per frame while the menu should be shown
-    // (it opens the menu if necessary); it returns OK/Cancel (once) or Exit
-    // when the menu is closed. processMenuInput() is called once per frame
+    // (it opens the menu if necessary); it returns OK/Cancel/Restart (once) or
+    // Exit when the menu is closed. processMenuInput() is called once per frame
     // instead of processInput() while the menu is active.
     MenuType updateMenu(MenuType menuType);
     void processMenuInput();
@@ -76,6 +76,8 @@ public:
     // Updates which levels the menu lets the player choose, selecting the
     // current one. Call before the menu opens.
     void updateMenuLevels(const LevelProgress& progress, const std::string& currentLevelFile);
+    // Whether the menu offers Restart Level. Call before the menu opens.
+    void setMenuRestartAvailable(bool available);
 
     void setMouseCursorVisible(bool value);
     void setStickDeadZonePercent(int percent);

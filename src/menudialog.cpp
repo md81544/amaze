@@ -19,7 +19,6 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
-#include <array>
 #include <filesystem>
 #include <initializer_list>
 #include <iterator>
@@ -240,6 +239,7 @@ MenuDialog::MenuDialog(
     , m_levelList(new QTreeWidget)
     , m_ok(new QPushButton("OK"))
     , m_cancel(new QPushButton("Cancel"))
+    , m_restartLevel(new QPushButton("Restart Level"))
     , m_exitGame(new QPushButton("Exit Game"))
 {
     setWindowTitle("Amaze");
@@ -282,15 +282,17 @@ MenuDialog::MenuDialog(
     m_ok->setDefault(true);
     connect(m_ok, &QPushButton::clicked, this, &QDialog::accept);
     connect(m_cancel, &QPushButton::clicked, this, &QDialog::reject);
+    connect(m_restartLevel, &QPushButton::clicked, this, [this]() { done(RestartLevel); });
     connect(m_exitGame, &QPushButton::clicked, this, [this]() { done(ExitGame); });
     auto* buttons = new QHBoxLayout;
     buttons->addWidget(m_ok);
     buttons->addWidget(m_cancel);
+    buttons->addWidget(m_restartLevel);
     buttons->addStretch();
     buttons->addWidget(m_exitGame);
 
     // Keyboard (and gamepad) navigation: see eventFilter()
-    std::vector<QWidget*> focusable { m_levelList, m_ok, m_cancel, m_exitGame };
+    std::vector<QWidget*> focusable { m_levelList, m_ok, m_cancel, m_restartLevel, m_exitGame };
     for (const auto& option : m_options) {
         focusable.push_back(option.control);
     }
@@ -600,9 +602,9 @@ bool MenuDialog::eventFilter(QObject* watched, QEvent* event)
         return true;
     }
 
-    const std::array<QPushButton*, 3> buttons { m_ok, m_cancel, m_exitGame };
-    auto button = std::ranges::find(buttons, watched);
-    if (button != buttons.end()) {
+    const auto buttonList = buttons();
+    auto button = std::ranges::find(buttonList, watched);
+    if (button != buttonList.end()) {
         if (up) {
             // Back to the tab's last row, or the option last used
             if (m_tabs->currentIndex() == OptionsTab && m_lastOption) {
@@ -610,9 +612,9 @@ bool MenuDialog::eventFilter(QObject* watched, QEvent* event)
             } else {
                 rowList.back()->setFocus();
             }
-        } else if (left && button != buttons.begin()) {
+        } else if (left && button != buttonList.begin()) {
             (*std::prev(button))->setFocus();
-        } else if (right && std::next(button) != buttons.end()) {
+        } else if (right && std::next(button) != buttonList.end()) {
             (*std::next(button))->setFocus();
         } else if (enter) {
             // Don't rely on the platform pressing the focused button on Enter
@@ -659,6 +661,23 @@ void MenuDialog::updateLevels(const LevelProgress& progress, const std::string& 
     }
 }
 
+void MenuDialog::setRestartAvailable(bool available)
+{
+    m_restartLevel->setVisible(available);
+}
+
+std::vector<QPushButton*> MenuDialog::buttons() const
+{
+    std::vector<QPushButton*> list;
+    for (QPushButton* button : { m_ok, m_cancel, m_restartLevel, m_exitGame }) {
+        // (isHidden(), not isVisible(), as the dialog itself may be hidden)
+        if (!button->isHidden()) {
+            list.push_back(button);
+        }
+    }
+    return list;
+}
+
 int MenuDialog::firstUnlockedRow() const
 {
     for (int row = 0; row < m_levelList->topLevelItemCount(); ++row) {
@@ -682,7 +701,9 @@ int MenuDialog::lastUnlockedRow() const
 bool MenuDialog::focusNextPrevChild(bool next)
 {
     std::vector<QWidget*> order = rows();
-    order.insert(order.end(), { m_ok, m_cancel, m_exitGame });
+    for (QPushButton* button : buttons()) {
+        order.push_back(button);
+    }
     auto it = std::ranges::find(order, focusWidget());
     int index = it == order.end() ? 0 : static_cast<int>(it - order.begin());
     int count = static_cast<int>(order.size());

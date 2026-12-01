@@ -26,6 +26,7 @@ enum class MenuType {
     Main, // Currently just one type of menu, we may want to add others
     OK, // menu has just exited with "OK"
     Cancel, // menu has just exited with "Cancel"
+    Restart, // menu has just exited with "Restart Level"
     Exit, // user selected "exit game"
 };
 
