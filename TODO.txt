@@ -21,3 +21,10 @@
 * Replace "EXIT" with some form of symbol
 
 * Standardise fuel items
+
+* (Low priority) On macOS the app's first key press stalls for 100ms+ (the
+  Get Ready screen hides it from play, but it's noticeable). Turning off input
+  methods on the game widget (Qt::WA_InputMethodEnabled) made no difference.
+  Untried: set up the macOS text input system during startup, e.g. by asking
+  for the current keyboard layout (TISCopyCurrentKeyboardLayoutInputSource)
+  in a small Objective-C++ (.mm) file. Only a guess at the cause.
