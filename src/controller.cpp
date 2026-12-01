@@ -334,6 +334,7 @@ void Controller::startPlayIfReady()
     // effect, e.g. pressing rotate starts the level already rotating
     if (m_gameModel.getGameState() == GameState::GetReady) {
         m_levelStartPending = false;
+        m_restartAvailable = true;
         m_gameModel.setGameState(GameState::Running);
     }
 }
@@ -349,9 +350,9 @@ void Controller::processMenu()
         m_view.stopSounds();
         // Which levels can be chosen, with the current one selected
         m_shell.updateMenuLevels(m_progress, m_gameModel.levelFileName());
-        // Nothing to restart if the level is loaded but play hasn't started,
-        // e.g. after dying or completing a level
-        m_shell.setMenuRestartAvailable(!m_levelStartPending);
+        // Nothing to restart if this level hasn't been played yet, e.g. after
+        // completing the previous one
+        m_shell.setMenuRestartAvailable(m_restartAvailable);
     }
     m_shell.processMenuInput();
     // Adjust background music and rumble intensity immediately
@@ -379,6 +380,7 @@ void Controller::processMenu()
             if (!results.levelFileToLoad.empty() && !isCurrentLevel) {
                 loadLevel(results.levelFileToLoad);
                 m_levelStartPending = true;
+                m_restartAvailable = false;
             }
         } else if (m_currentMenu == MenuType::Restart) {
             // The current level from the start, whichever level is selected
@@ -431,6 +433,7 @@ void Controller::tick()
                 // user wants a different one
                 loadLevelAfterSuccess();
                 m_levelStartPending = true;
+                m_restartAvailable = false;
                 m_gameModel.shipModel().setVisible(false);
                 m_gameModel.setGameState(GameState::Menu);
             });

@@ -75,6 +75,10 @@ private:
     int m_rumbleIntensityPercent;
     // A level has been loaded but play hasn't started on it yet
     bool m_levelStartPending { false };
+    // The current level has been played since it was first loaded, so the
+    // menu offers Restart Level. Dying and restarting reload the same level,
+    // so leave this set; loading a different level clears it.
+    bool m_restartAvailable { false };
     std::chrono::steady_clock::time_point m_lastFrameTime;
     std::chrono::steady_clock::duration m_accumulator {};
 };
