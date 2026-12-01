@@ -76,7 +76,7 @@ A level file is a UTF-8 JSON object. For example:
 | `exit` | [Exit](#exit) | none | The exit. A level has at most one. |
 | `fuel` | array of [Fuel](#fuel) | `[]` | Fuel to collect |
 | `walls` | array of [Polyline](#polyline) | `[]` | Obstructions |
-| `breakables` | array of [Breakable](#breakable) | `[]` | Walls which the ship's exhaust breaks |
+| `breakables` | array of [Breakable](#breakable) | `[]` | Walls which ricochets break |
 | `decorations` | array of [Polyline](#polyline) | `[]` | Lines which are only drawn: the ship passes over them. (Older programs, which don't know about them, ignore them.) |
 | `specialObjects` | array of [Special object](#special-object) | `[]` | Obstructions which can move, spin and/or pull the ship with gravity |
 
@@ -127,8 +127,9 @@ A sequence of connected straight lines: each point is joined to the next.
 
 ## Breakable
 
-A wall which breaks when the ship's exhaust hits it. It breaks as a whole, so
-it can be made of several separate pieces which break together (e.g.
+A wall which breaks when a ricochet hits it fast enough (see
+[Ricochet](#ricochet)); to the ship, it's an ordinary wall. It breaks as a
+whole, so it can be made of several separate pieces which break together (e.g.
 `level8.lvl` has a breakable made of two separate parallel lines).
 
 | Field | Type | Default | Meaning |
@@ -194,9 +195,10 @@ bouncing around it for ever. Gravity (of other special objects) pulls it in
 the same way as the ship, so it can change its speed as well as its
 direction. Its `spin` (if any) doesn't affect how it bounces.
 
-If it hits a breakable, it breaks it; if it hits the ship, it damages and
-knocks the ship, more so the faster it's going. Either way, it implodes. It
-also implodes when its time to live is up. It passes through everything
+If it hits a breakable, it breaks it and implodes, unless it's going slower
+than 0.4 units per tick, when it bounces off it as off a wall. If it hits the
+ship, it damages and knocks the ship, more so the faster it's going, and
+implodes. It also implodes when its time to live is up. It passes through everything
 else, including other special objects.
 
 | Field | Type | Default | Meaning |

@@ -226,10 +226,11 @@ private:
         const Shape::Contact& contact, QPointF obstacleVelocity, double obstacleInverseMass);
     // Moves a ricochet (see GameShape::setRicochet()) one tick, bouncing it
     // off walls without losing speed, under the pull of other objects'
-    // gravity. If it hits a breakable or the ship, it implodes.
+    // gravity. If it hits a breakable or the ship, it implodes (but if it's
+    // too slow to break a breakable, it bounces off it).
     void moveRicochet(const std::shared_ptr<GameShape>& shape);
-    // Whether the ricochet is hitting a breakable or the ship, and if so
-    // makes it implode, doing whatever damage it does
+    // Whether the ricochet is hitting a breakable (going fast enough to break
+    // it) or the ship, and if so makes it implode, doing whatever damage it does
     bool ricochetHit(const std::shared_ptr<GameShape>& shape);
     void ricochetHitsShip(const std::shared_ptr<GameShape>& shape);
     // Makes a ricochet implode (see GameShape::implode()), with a sound
@@ -254,9 +255,11 @@ private:
     double m_captureCharge { 1.0 };
     // Captured ricochets (hidden and inactive), last captured last
     std::vector<std::shared_ptr<GameShape>> m_ballast;
-    // As shipContact(), for a shape touching walls (only)
-    std::optional<Shape::Contact> wallContact(const GameShape& shape) const;
-    bool touchesWall(const GameShape& shape) const;
+    // As shipContact(), for a shape touching walls (only), and optionally
+    // breakables too
+    std::optional<Shape::Contact> wallContact(
+        const GameShape& shape, bool breakablesAreWalls = false) const;
+    bool touchesWall(const GameShape& shape, bool breakablesAreWalls = false) const;
     // Moves the ship away from obstacles it's touching, until it's clear or
     // has moved a limited distance. Returns true if it's clear.
     bool pushShipClear();

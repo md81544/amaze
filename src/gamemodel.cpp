@@ -45,6 +45,9 @@ constexpr double RICOCHET_DAMAGE_MAX = 1.0;
 // The ship's mass divided by a ricochet's, which decides how hard a ricochet
 // knocks the ship: 0 would be like hitting a wall at the same speed
 constexpr double RICOCHET_INVERSE_MASS = 2.0;
+// A ricochet moving slower than this (in units per tick) bounces off
+// breakables as if they were walls, rather than breaking them
+constexpr double RICOCHET_BREAK_MIN_SPEED = 0.4;
 
 // Ricochets ejected by ejectors (see eject()) are rocks with this many
 // corners, each this far from the centre, give or take this proportion
@@ -135,6 +138,22 @@ bool isObstacle(const GameShape& shape)
     const GameShapeType type = shape.getGameShapeType();
     return type == GameShapeType::OBSTRUCTION || type == GameShapeType::BREAKABLE
         || (type == GameShapeType::SPECIAL && !shape.ricochets());
+}
+
+// Whether a shape is a wall to something, which breakables are too if it
+// isn't going to break them
+bool isWall(const GameShape& shape, bool breakablesAreWalls)
+{
+    const GameShapeType type = shape.getGameShapeType();
+    return type == GameShapeType::OBSTRUCTION
+        || (breakablesAreWalls && type == GameShapeType::BREAKABLE);
+}
+
+// Whether a ricochet is going fast enough to break breakables
+bool breaksBreakables(const GameShape& rock)
+{
+    const QPointF velocity = rock.getVelocity();
+    return std::hypot(velocity.x(), velocity.y()) >= RICOCHET_BREAK_MIN_SPEED;
 }
 
 // The pull (as a change in the ship's velocity per tick) of a shape's gravity
@@ -477,13 +496,14 @@ bool GameModel::pushShipClear()
     return !shipTouchesObstacle();
 }
 
-std::optional<Shape::Contact> GameModel::wallContact(const GameShape& shape) const
+std::optional<Shape::Contact> GameModel::wallContact(
+    const GameShape& shape, bool breakablesAreWalls) const
 {
     QPointF pointSum;
     QPointF normalSum;
     int touching = 0;
     for (const auto& obj : m_allDynamicGameShapes) {
-        if (!obj->IsActive() || obj->getGameShapeType() != GameShapeType::OBSTRUCTION) {
+        if (!obj->IsActive() || !isWall(*obj, breakablesAreWalls)) {
             continue;
         }
         if (auto contact = shape.contact(obj)) {
@@ -499,10 +519,10 @@ std::optional<Shape::Contact> GameModel::wallContact(const GameShape& shape) con
     return Shape::Contact { pointSum / touching, normalSum / length };
 }
 
-bool GameModel::touchesWall(const GameShape& shape) const
+bool GameModel::touchesWall(const GameShape& shape, bool breakablesAreWalls) const
 {
     for (const auto& obj : m_allDynamicGameShapes) {
-        if (obj->IsActive() && obj->getGameShapeType() == GameShapeType::OBSTRUCTION
+        if (obj->IsActive() && isWall(*obj, breakablesAreWalls)
             && shape.intersectCheck(obj)) {
             return true;
         }
@@ -535,6 +555,9 @@ void GameModel::moveRicochet(const std::shared_ptr<GameShape>& rock)
     shape.setVelocity(velocity);
 
     const double speed = std::hypot(velocity.x(), velocity.y());
+    // Too slow to break breakables, it bounces off them instead (see
+    // ricochetHit()). (Bouncing doesn't change its speed.)
+    const bool breakablesAreWalls = !breaksBreakables(shape);
     const int steps = std::max(1, static_cast<int>(std::ceil(speed / RICOCHET_MAX_STEP)));
     for (int step = 0; step < steps; ++step) {
         const QPointF from(shape.getPosX(), shape.getPosY());
@@ -543,11 +566,11 @@ void GameModel::moveRicochet(const std::shared_ptr<GameShape>& rock)
         if (ricochetHit(rock)) {
             return;
         }
-        if (!touchesWall(shape)) {
+        if (!touchesWall(shape, breakablesAreWalls)) {
             continue;
         }
         // Bounce off the wall: unlike the ship, it keeps all its speed
-        if (auto contact = wallContact(shape)) {
+        if (auto contact = wallContact(shape, breakablesAreWalls)) {
             const double towards = QPointF::dotProduct(velocity, contact->normal);
             if (towards < 0.0) {
                 velocity -= contact->normal * (2.0 * towards);
@@ -559,7 +582,7 @@ void GameModel::moveRicochet(const std::shared_ptr<GameShape>& rock)
         shape.setPos(from.x(), from.y());
         // It may still be touching, e.g. having spun into the wall
         for (int n = 0; n < RICOCHET_MAX_PUSH_OUT_STEPS; ++n) {
-            auto contact = wallContact(shape);
+            auto contact = wallContact(shape, breakablesAreWalls);
             if (!contact) {
                 break;
             }
@@ -573,8 +596,10 @@ void GameModel::moveRicochet(const std::shared_ptr<GameShape>& rock)
 
 bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
 {
+    // (A slow one bounces off breakables instead: see moveRicochet())
+    const bool breaks = breaksBreakables(*rock);
     for (const auto& obj : m_allDynamicGameShapes) {
-        if (obj->IsActive() && obj->getGameShapeType() == GameShapeType::BREAKABLE
+        if (breaks && obj->IsActive() && obj->getGameShapeType() == GameShapeType::BREAKABLE
             && rock->intersectCheck(obj)) {
             obj->setIsActive(false);
             implodeRicochet(*rock);

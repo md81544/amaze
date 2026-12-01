@@ -263,6 +263,29 @@ TEST_CASE("A ricocheting object breaks a breakable, and implodes")
     CHECK(level.model().takeRicochetHits().empty());
 }
 
+TEST_CASE("A slow ricocheting object bounces off a breakable without breaking it")
+{
+    TestLevel level(std::format(
+        R"({{ "formatVersion": 2, "ship": {{ "x": 1900, "y": 1900 }},
+          "breakables": [ {{ "lines": [ {{ "points": [[300, 400], [300, 600]] }} ] }} ],
+          "specialObjects": [ {{
+            "lines": [ {{ "points": [[195, 495], [205, 495], [205, 505], [195, 505]], "closed": true }} ],
+            "ricochet": {{ "angle": -90, "speed": 0.3 }}, "name": "rock" }} ] }})"));
+    auto rock = level.shape("rock");
+    auto breakable = level.shape("breakable_0");
+    REQUIRE(breakable);
+    // (It reaches the breakable after about 300 ticks)
+    for (int tick = 0; tick < 600; ++tick) {
+        level.model().tick();
+    }
+    CHECK(breakable->IsActive());
+    CHECK(rock->IsActive());
+    CHECK(rock->getPosX() < 300);
+    CHECK(rock->getVelocity().x() < 0);
+    CHECK(speedOf(*rock) == Approx(0.3));
+    CHECK(level.model().takeRicochetHits().empty());
+}
+
 TEST_CASE("A ricocheting object passes through other special objects")
 {
     TestLevel level(std::format(
