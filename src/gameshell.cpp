@@ -249,9 +249,12 @@ void GameShell::processMenuInput()
     releaseHeldKeys();
 
     // Discard game window input received while the menu is up (e.g. the
-    // focus loss caused by the dialog opening), except a request to quit
+    // focus loss caused by the dialog opening), except a request to quit,
+    // which is treated like the menu's Exit Game (so its options are saved)
     for (const auto& event : m_window->takeInputEvents()) {
-        if (event.type == GameInputEvent::Type::Close) {
+        if (event.type == GameInputEvent::Type::Close && m_menu->isVisible()) {
+            m_menu->done(MenuDialog::ExitGame);
+        } else if (event.type == GameInputEvent::Type::Close) {
             m_controlHandlers[KeyControls::QUIT](true, 0.f);
         }
     }

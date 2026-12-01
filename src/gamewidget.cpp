@@ -42,15 +42,32 @@ GameWidget::GameWidget(QWidget* parent)
     // Continuously redraw: each completed frame schedules the next one. The
     // swap interval (vsync) paces this to the display's refresh rate.
     connect(this, &QOpenGLWidget::frameSwapped, this, qOverload<>(&QWidget::update));
-    // Watch for the application's first key press (see keyReleaseEvent())
+    // Watch the whole application's input, e.g. for a request to quit while
+    // the menu dialog is open
     qApp->installEventFilter(this);
 }
 
 bool GameWidget::eventFilter(QObject* watched, QEvent* event)
 {
     if (event->type() == QEvent::KeyPress) {
+        // (See keyReleaseEvent())
         m_keyPressSeen = true;
-        qApp->removeEventFilter(this);
+        // Cmd+Q on macOS (Qt reports Cmd as Control), Ctrl+Q elsewhere,
+        // whichever window has focus
+        auto* keyEvent = static_cast<QKeyEvent*>(event);
+        auto modifiers = keyEvent->modifiers() & ~Qt::KeypadModifier;
+        if (keyEvent->key() == Qt::Key_Q && modifiers == Qt::ControlModifier) {
+            m_inputEvents.push_back({ GameInputEvent::Type::Close });
+            return true;
+        }
+    } else if (event->type() == QEvent::Quit && watched == qApp) {
+        // The system asked the application to quit, e.g. Quit from the macOS
+        // application menu (which may take Cmd+Q before we see it as a key
+        // press). Qt would try to close every window, which a modal dialog
+        // such as the menu can prevent, so let the game quit in its own way.
+        event->ignore();
+        m_inputEvents.push_back({ GameInputEvent::Type::Close });
+        return true;
     }
     return QOpenGLWidget::eventFilter(watched, event);
 }
@@ -104,7 +121,6 @@ void GameWidget::keyReleaseEvent(QKeyEvent* event)
         // missing press. Only for the first key, though: otherwise a release
         // without a press is normal, e.g. if the press went to the menu dialog.
         m_keyPressSeen = true;
-        qApp->removeEventFilter(this);
         m_inputEvents.push_back(
             { GameInputEvent::Type::KeyPress,
               event->key(),

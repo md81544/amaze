@@ -22,7 +22,7 @@ struct GameInputEvent {
         KeyPress,
         KeyRelease,
         FocusLost,
-        Close,
+        Close, // the window was closed or the user asked to quit (e.g. Cmd/Ctrl+Q)
     };
     Type type;
     int key { 0 }; // Qt::Key
