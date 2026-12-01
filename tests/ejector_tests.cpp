@@ -266,3 +266,73 @@ TEST_CASE("Ejecting a ricochet, and its imploding, make sounds where they happen
     test.ticks(TICKS_PER_SECOND / 2);
     CHECK(test.model().takeArenaSounds().empty());
 }
+
+TEST_CASE("Ballast fired with the ship's nose against an ejector destroys it")
+{
+    // An ejector above the ship, ejecting sideways (away from it)
+    TestLevel test(R"({ "formatVersion": 2, "ship": { "x": 500, "y": 600 },
+      "specialObjects": [
+        { "lines": [ { "points": [[490, 490], [510, 490], [510, 510], [490, 510]], "closed": true } ],
+          "ejector": { "angle": 90, "speed": 1, "period": 100 }, "name": "machine" } ] })");
+    GameModel& model = test.model();
+    auto& ship = model.shipModel();
+    // Nosed up until it touches
+    while (std::get<1>(model.collisionDetect()) == nullptr) {
+        ship.setShipY(ship.y() - 0.25);
+    }
+    model.setBallast(1);
+    REQUIRE(model.fireBallast());
+    bool destroyed = false;
+    for (int tick = 0; tick < TICKS_PER_SECOND && !destroyed; ++tick) {
+        for (const auto& hit : model.takeRicochetHits()) {
+            destroyed = destroyed || hit.target == RicochetHit::Target::Ejector;
+        }
+        model.tick();
+    }
+    CHECK(destroyed);
+    CHECK_FALSE(test.shape("machine")->IsActive());
+}
+
+TEST_CASE("Ballast captured from an ejector right by it can be fired straight back at it")
+{
+    // An ejector above the ship, ejecting down at its nose
+    TestLevel test(R"({ "formatVersion": 2, "ship": { "x": 500, "y": 600 },
+      "specialObjects": [
+        { "lines": [ { "points": [[490, 490], [510, 490], [510, 510], [490, 510]], "closed": true } ],
+          "ejector": { "angle": 180, "speed": 0.5, "period": 2 }, "name": "machine" } ] })");
+    GameModel& model = test.model();
+    auto& ship = model.shipModel();
+    while (std::get<1>(model.collisionDetect()) == nullptr) {
+        ship.setShipY(ship.y() - 0.25);
+    }
+    const double touching = ship.y();
+    // Close enough to capture what it ejects before it's clear of the ejector
+    const double y = touching + 8;
+    ship.setShipY(y);
+    while (test.ejected().empty()) {
+        model.tick();
+        ship.setShipY(y);
+    }
+    model.setCaptureHeld(true);
+    for (int tick = 0; tick < 3 * TICKS_PER_SECOND && model.capturedRicochets() == 0; ++tick) {
+        model.tick();
+        ship.setShipX(500);
+        ship.setShipY(y);
+        ship.setDx(0);
+        ship.setDy(0);
+    }
+    model.setCaptureHeld(false);
+    model.takeRicochetHits();
+    REQUIRE(model.capturedRicochets() == 1);
+    ship.setShipY(touching);
+    REQUIRE(model.fireBallast());
+    bool destroyed = false;
+    for (int tick = 0; tick < TICKS_PER_SECOND && !destroyed; ++tick) {
+        for (const auto& hit : model.takeRicochetHits()) {
+            destroyed = destroyed || hit.target == RicochetHit::Target::Ejector;
+        }
+        model.tick();
+    }
+    CHECK(destroyed);
+    CHECK_FALSE(test.shape("machine")->IsActive());
+}

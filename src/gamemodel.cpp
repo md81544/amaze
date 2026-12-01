@@ -620,6 +620,10 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
             rock->setIsActive(false);
             rock->setVisible(false);
             rock->clearTimeToLive();
+            // It may have been captured before getting clear of the ejector
+            // which ejected it, which it mustn't then be able to pass through
+            // when it's fired
+            rock->setLeavingEjector(nullptr);
             m_ballast.push_back(rock);
             m_ricochetHits.push_back({ RicochetHit::Target::Captured, position });
             if (ballastFull()) {
@@ -779,24 +783,43 @@ bool GameModel::fireBallast()
         || !ship.shipGameShape()->isVisible()) {
         return false;
     }
-    const auto& rock = m_ballast.back();
+    const std::shared_ptr<GameShape> rock = m_ballast.back();
     // Just clear of the ship's nose
     const double radius = shapeRadius(*rock);
     const QPointF forward(-utils::sine(ship.rotation()), -utils::cosine(ship.rotation()));
-    const QPointF position
-        = QPointF(ship.x(), ship.y()) + forward * (CAPTURE_NEAR + radius + FIRE_CLEARANCE);
+    const QPointF centre(ship.x(), ship.y());
+    const QPointF position = centre + forward * (CAPTURE_NEAR + radius + FIRE_CLEARANCE);
     const QPointF previous(rock->getPosX(), rock->getPosY());
-    rock->setPos(position.x(), position.y());
-    if (touchesWall(*rock)) {
-        rock->setPos(previous.x(), previous.y());
-        return false;
-    }
+
+    // Walk it out there from the ship's centre, rather than putting it straight
+    // there, so it can't skip over (or land inside) anything in between:
+    // collisions are only found where outlines cross (see
+    // Shape::intersectCheck())
     rock->setVelocity(forward * FIRE_SPEED);
     rock->setLeavingShip(true);
     rock->setCaught(false);
     rock->setIsActive(true);
     rock->setVisible(true);
     m_ballast.pop_back();
+    const QPointF offset = position - centre;
+    const int steps = std::max(
+        1, static_cast<int>(std::ceil(std::hypot(offset.x(), offset.y()) / RICOCHET_MAX_STEP)));
+    for (int step = 1; step <= steps; ++step) {
+        const QPointF at = centre + offset * (static_cast<double>(step) / steps);
+        rock->setPos(at.x(), at.y());
+        if (touchesWall(*rock)) {
+            // No room to fire: keep it on board
+            rock->setPos(previous.x(), previous.y());
+            rock->setIsActive(false);
+            rock->setVisible(false);
+            m_ballast.push_back(rock);
+            return false;
+        }
+        if (ricochetHit(rock)) {
+            // Hit something (e.g. a breakable or ejector) right by the ship
+            return true;
+        }
+    }
     return true;
 }
 
