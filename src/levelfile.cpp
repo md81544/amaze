@@ -156,6 +156,7 @@ LevelData readJsonLevel(const std::string& contents)
                     1, static_cast<int>(std::lround(m.ricochet->timeToLive * TICKS_PER_SECOND)));
             }
             special->setRicochet(velocity, ticksToLive);
+            special->setRespawns(m.ricochet->speed == 0 && ticksToLive.has_value());
         }
         if (m.ejector.has_value()) {
             std::optional<int> ticksToLive;
@@ -176,6 +177,9 @@ LevelData readJsonLevel(const std::string& contents)
                 : m.ejector.has_value() ? EJECTOR
                                         : SPECIAL);
         addObject(level, special); // makes its lines relative to its centre
+        if (level.shapes.back()->respawns()) {
+            level.shapes.back()->rememberSpawn();
+        }
     }
     return level;
 }

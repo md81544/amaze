@@ -239,6 +239,9 @@ private:
     void ricochetHitsShip(const std::shared_ptr<GameShape>& shape);
     // Makes a ricochet implode (see GameShape::implode()), with a sound
     void implodeRicochet(GameShape& rock);
+    // Respawns a ricochet (see GameShape::setRespawns()) once its implosion
+    // has finished, unless the ship is in the way, with an ejection sound
+    void respawnRicochet(GameShape& rock);
     // Ejects a ricochet from the ejector (see GameShape::setEjector()), unless
     // a wall's in the way
     void eject(const std::shared_ptr<GameShape>& ejector);

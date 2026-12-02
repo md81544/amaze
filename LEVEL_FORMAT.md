@@ -201,11 +201,21 @@ ship, it damages and knocks the ship, more so the faster it's going, and
 implodes. It also implodes when its time to live is up. It passes through everything
 else, including other special objects.
 
+A ricochet's time to live only starts running once it's moving, so one which
+starts stationary (with a `speed` of 0) lasts until something sets it moving
+(e.g. gravity, or the ship's capture field), and then for its `timeToLive`.
+When the time of a ricochet which started stationary is up, it implodes, then
+respawns where it started, stationary again, with the sound of an ejection.
+It materialises over a moment, growing and brightening, and can't hit or be
+hit until it's fully formed. It waits to respawn while the ship is in the way.
+(If it implodes for any other reason, e.g. hitting the ship or a breakable,
+it doesn't respawn.)
+
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `angle` | number | `0` | The direction it starts moving in, in degrees anticlockwise; 0 is up (as the ship's rotation) |
 | `speed` | number | `0` | Distance moved per game tick, to start with |
-| `timeToLive` | number | `0` | Seconds after the level starts until it disappears; 0 means it never does. If the ship captures it, it then lasts for ever. |
+| `timeToLive` | number | `0` | Seconds after it starts moving until it disappears (and if it started stationary, respawns); 0 means it never does. If the ship captures it, it then lasts for ever. |
 
 ## Ejector
 

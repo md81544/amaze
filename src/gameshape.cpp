@@ -28,6 +28,13 @@ constexpr double IMPLOSION_DRAG = 0.95;
 constexpr double IMPLOSION_MAX_SPIN = 12.0;
 constexpr double IMPLOSION_SHRINK = 0.98;
 
+// A respawning ricochet (see GameShape::respawn()) materialises over this many
+// ticks, growing from this fraction of its size, and brightening from this
+// fraction of its colour
+constexpr int MATERIALISE_TICKS = 90;
+constexpr double MATERIALISE_START_SIZE = 0.2;
+constexpr double MATERIALISE_START_BRIGHTNESS = 0.15;
+
 } // namespace
 
 GameShape::GameShape() { }
@@ -259,6 +266,8 @@ void GameShape::setRicochet(QPointF velocity, std::optional<int> ticksToLive)
     m_ricochets = true;
     m_velocity = velocity;
     m_ticksToLive = ticksToLive;
+    m_spawnTicksToLive = ticksToLive;
+    m_hasMoved = false;
 }
 
 bool GameShape::ricochets() const
@@ -285,6 +294,12 @@ bool GameShape::ageOneTick()
 {
     if (!m_ticksToLive.has_value()) {
         return false;
+    }
+    if (!m_hasMoved) {
+        if (m_velocity.isNull()) {
+            return false;
+        }
+        m_hasMoved = true;
     }
     if (*m_ticksToLive > 0) {
         --*m_ticksToLive;
@@ -437,6 +452,103 @@ void GameShape::tickImplosion()
         line.y1 = newMiddle.y() + turned.y();
         line.a = alpha;
         fragment.velocity *= IMPLOSION_DRAG;
+    }
+}
+
+void GameShape::setRespawns(bool value)
+{
+    m_respawns = value;
+}
+
+bool GameShape::respawns() const
+{
+    return m_respawns;
+}
+
+void GameShape::rememberSpawn()
+{
+    m_spawnPosition = QPointF(getPosX(), getPosY());
+    m_spawnLines = m_shapeLines;
+    m_spawnRadius = 0.0;
+    for (const ShapeLine& line : m_spawnLines) {
+        m_spawnRadius = std::max(
+            { m_spawnRadius, std::hypot(line.x0, line.y0), std::hypot(line.x1, line.y1) });
+    }
+}
+
+void GameShape::setRespawnDue(bool value)
+{
+    m_respawnDue = value;
+}
+
+bool GameShape::respawnDue() const
+{
+    return m_respawnDue;
+}
+
+QPointF GameShape::spawnPosition() const
+{
+    return m_spawnPosition;
+}
+
+void GameShape::respawn()
+{
+    m_respawnDue = false;
+    m_implosionTicks = 0;
+    m_fragments.clear();
+    setPos(m_spawnPosition.x(), m_spawnPosition.y());
+    m_velocity = QPointF();
+    m_ticksToLive = m_spawnTicksToLive;
+    m_hasMoved = false;
+    m_caught = false;
+    m_leavingShip = false;
+    m_leavingEjector = nullptr;
+    m_totalRotation = 0.0;
+    setIsActive(false);
+    setVisible(true);
+    m_materialiseTicks = MATERIALISE_TICKS;
+    applyMaterialisation();
+}
+
+double GameShape::spawnRadius() const
+{
+    return m_spawnRadius;
+}
+
+bool GameShape::isMaterialising() const
+{
+    return m_materialiseTicks > 0;
+}
+
+void GameShape::tickMaterialisation()
+{
+    if (m_materialiseTicks == 0) {
+        return;
+    }
+    --m_materialiseTicks;
+    applyMaterialisation();
+    if (m_materialiseTicks == 0) {
+        setIsActive(true);
+    }
+}
+
+void GameShape::applyMaterialisation()
+{
+    // Easing out, so it swells quickly at first, then settles into shape
+    const double t = 1.0 - static_cast<double>(m_materialiseTicks) / MATERIALISE_TICKS;
+    const double eased = 1.0 - (1.0 - t) * (1.0 - t);
+    const double size = MATERIALISE_START_SIZE + (1.0 - MATERIALISE_START_SIZE) * eased;
+    const double brightness
+        = MATERIALISE_START_BRIGHTNESS + (1.0 - MATERIALISE_START_BRIGHTNESS) * t;
+    m_shapeLines = m_spawnLines;
+    for (ShapeLine& line : m_shapeLines) {
+        line.x0 *= size;
+        line.y0 *= size;
+        line.x1 *= size;
+        line.y1 *= size;
+        line.r = static_cast<uint8_t>(std::lround(line.r * brightness));
+        line.g = static_cast<uint8_t>(std::lround(line.g * brightness));
+        line.b = static_cast<uint8_t>(std::lround(line.b * brightness));
     }
 }
 

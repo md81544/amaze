@@ -58,6 +58,9 @@ constexpr double EJECTED_ROCK_ROUGHNESS = 0.25;
 // ricochetHit()) until their bounding circles are this far apart
 constexpr double EJECT_CLEARANCE = 2.0;
 constexpr double EJECTED_CLEAR_DISTANCE = 10.0;
+// A ricochet doesn't respawn (see GameModel::respawnRicochet()) while the
+// ship is within this distance of it
+constexpr double RESPAWN_CLEARANCE = 10.0;
 
 // Fired ballast (see fireBallast()) starts this far clear of the ship's nose
 constexpr double FIRE_CLEARANCE = 2.0;
@@ -894,6 +897,19 @@ void GameModel::implodeRicochet(GameShape& rock)
     m_arenaSounds.push_back({ ArenaSound::Kind::Implosion, { rock.getPosX(), rock.getPosY() } });
 }
 
+void GameModel::respawnRicochet(GameShape& rock)
+{
+    const QPointF position = rock.spawnPosition();
+    const auto& ship = *m_shipModel;
+    const double distance = std::hypot(position.x() - ship.x(), position.y() - ship.y());
+    if (ship.shipGameShape()->isVisible()
+        && distance < shapeRadius(*ship.shipGameShape()) + rock.spawnRadius() + RESPAWN_CLEARANCE) {
+        return; // try again next tick
+    }
+    rock.respawn();
+    m_arenaSounds.push_back({ ArenaSound::Kind::Ejection, position });
+}
+
 std::vector<RicochetHit> GameModel::takeRicochetHits()
 {
     return std::exchange(m_ricochetHits, {});
@@ -1078,6 +1094,12 @@ void GameModel::tick()
     std::vector<std::shared_ptr<GameShape>> ejecting;
     for (const auto& shape : m_allDynamicGameShapes) {
         shape->tickImplosion();
+        if (m_gameState == GameState::Running) {
+            if (shape->respawnDue() && !shape->isImploding()) {
+                respawnRicochet(*shape);
+            }
+            shape->tickMaterialisation();
+        }
         if (shape->getGameShapeType() != GameShapeType::SPECIAL || !shape->IsActive()) {
             continue;
         }
@@ -1092,6 +1114,7 @@ void GameModel::tick()
             if (shape->ageOneTick()) {
                 // Its time to live is up
                 implodeRicochet(*shape);
+                shape->setRespawnDue(shape->respawns());
             }
             if (!shape->IsActive()) {
                 continue;

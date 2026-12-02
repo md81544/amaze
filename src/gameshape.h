@@ -74,7 +74,9 @@ public:
     bool ricochets() const;
     QPointF getVelocity() const;
     void setVelocity(QPointF velocity);
-    // Counts down its time to live, if it has one; returns true once it's expired
+    // Counts down its time to live, if it has one, once it has started moving
+    // (a stationary one doesn't age until something sets it moving); returns
+    // true once it's expired
     bool ageOneTick();
     // So that it lasts for ever (e.g. once the ship has captured it)
     void clearTimeToLive();
@@ -116,6 +118,26 @@ public:
     bool isImploding() const;
     // Advances the implosion by one tick, hiding the shape at the end of it
     void tickImplosion();
+    // A ricochet which starts stationary with a time to live (see
+    // LEVEL_FORMAT.md) reappears where it started, stationary again, after
+    // imploding because its time was up. rememberSpawn() records how it
+    // starts (its position and lines), so call it once it's set up.
+    void setRespawns(bool value);
+    bool respawns() const;
+    void rememberSpawn();
+    // Its time to live ran out, so (if it respawns) it's waiting to respawn
+    void setRespawnDue(bool value);
+    bool respawnDue() const;
+    QPointF spawnPosition() const;
+    // How far its lines reach from its centre, as it starts
+    double spawnRadius() const;
+    // Puts it back as it started, and has it materialise: it grows from small,
+    // brightening from dark, over a moment, during which it's inactive (it
+    // can't hit anything, nor be hit), until it's fully formed
+    void respawn();
+    bool isMaterialising() const;
+    // Advances the materialisation by one tick, activating it at the end of it
+    void tickMaterialisation();
 
 private:
     bool m_isActive { true };
@@ -167,6 +189,17 @@ private:
         double spin { 0.0 }; // degrees per tick, about its own middle
     };
     std::vector<Fragment> m_fragments;
+    // Respawning (see setRespawns())
+    bool m_respawns { false };
+    bool m_respawnDue { false };
+    std::optional<int> m_spawnTicksToLive;
+    QPointF m_spawnPosition;
+    double m_spawnRadius { 0.0 };
+    std::vector<ShapeLine> m_spawnLines;
+    bool m_hasMoved { false };
+    // Ticks left of its materialisation (0 if it isn't materialising)
+    int m_materialiseTicks { 0 };
+    void applyMaterialisation();
 };
 
 } // namespace amaze

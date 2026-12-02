@@ -15,6 +15,7 @@
 #include <string>
 
 using Catch::Approx;
+using marengo::amaze::ArenaSound;
 using marengo::amaze::GameModel;
 using marengo::amaze::GameShape;
 using marengo::amaze::GameState;
@@ -400,4 +401,114 @@ TEST_CASE("Without a time to live, a ricocheting object lasts for ever")
         level.model().tick();
     }
     CHECK(level.shape("rock")->IsActive());
+}
+
+TEST_CASE("A stationary ricocheting object's time to live only runs once it's moving")
+{
+    TestLevel level(rockLevel(200, 200, R"("ricochet": { "speed": 0, "timeToLive": 0.5 })", BOX));
+    auto rock = level.shape("rock");
+    for (int tick = 0; tick < 2 * TICKS_PER_SECOND; ++tick) {
+        level.model().tick();
+    }
+    CHECK(rock->IsActive());
+    rock->setVelocity({ 0.5, 0 });
+    for (int tick = 0; tick < TICKS_PER_SECOND / 2 - 1; ++tick) {
+        level.model().tick();
+    }
+    CHECK(rock->IsActive());
+    // It keeps running even if the ricochet stops again
+    rock->setVelocity({ 0, 0 });
+    level.model().tick();
+    CHECK(rock->isImploding());
+}
+
+TEST_CASE("A stationary ricocheting object respawns, materialising, once its time to live is up")
+{
+    TestLevel level(rockLevel(200, 200, R"("ricochet": { "speed": 0, "timeToLive": 0.5 })", BOX));
+    auto rock = level.shape("rock");
+    const double size = extent(*rock);
+    const auto colour = rock->getVec().front();
+    rock->setVelocity({ 0.5, 0 });
+    for (int tick = 0; tick < TICKS_PER_SECOND / 2; ++tick) {
+        level.model().tick();
+    }
+    REQUIRE(rock->isImploding());
+    level.model().takeArenaSounds();
+    while (rock->isImploding()) {
+        level.model().tick();
+    }
+    // It reappears where it started, stationary, small and dark, with the
+    // sound of an ejection
+    level.model().tick();
+    CHECK(rock->isMaterialising());
+    CHECK_FALSE(rock->IsActive());
+    CHECK(rock->isVisible());
+    CHECK(rock->getPosX() == Approx(200));
+    CHECK(rock->getPosY() == Approx(200));
+    CHECK(speedOf(*rock) == 0);
+    CHECK(rock->getVec().size() == 4);
+    CHECK(extent(*rock) < size / 2);
+    CHECK(rock->getVec().front().r < colour.r / 2);
+    auto sounds = level.model().takeArenaSounds();
+    REQUIRE(sounds.size() == 1);
+    CHECK(sounds.front().kind == ArenaSound::Kind::Ejection);
+    // It grows and brightens to its full size and colour, then it's active
+    const double growing = extent(*rock);
+    for (int tick = 0; tick < 10; ++tick) {
+        level.model().tick();
+    }
+    CHECK(extent(*rock) > growing);
+    while (rock->isMaterialising()) {
+        level.model().tick();
+    }
+    CHECK(rock->IsActive());
+    CHECK(extent(*rock) == Approx(size));
+    CHECK(rock->getVec().front().r == colour.r);
+    // And waits, stationary, for something to set it moving again
+    for (int tick = 0; tick < 2 * TICKS_PER_SECOND; ++tick) {
+        level.model().tick();
+    }
+    CHECK(rock->IsActive());
+    CHECK(rock->getPosX() == Approx(200));
+    rock->setVelocity({ 0.5, 0 });
+    for (int tick = 0; tick < TICKS_PER_SECOND / 2; ++tick) {
+        level.model().tick();
+    }
+    CHECK(rock->isImploding());
+}
+
+TEST_CASE("A respawning ricocheting object waits for the ship to get out of the way")
+{
+    TestLevel level(rockLevel(200, 200, R"("ricochet": { "speed": 0, "timeToLive": 0.5 })", BOX));
+    auto rock = level.shape("rock");
+    rock->setVelocity({ 0.5, 0 });
+    for (int tick = 0; tick < TICKS_PER_SECOND / 2; ++tick) {
+        level.model().tick();
+    }
+    REQUIRE(rock->isImploding());
+    level.model().shipModel().setShipX(200);
+    level.model().shipModel().setShipY(200);
+    for (int tick = 0; tick < 2 * TICKS_PER_SECOND; ++tick) {
+        level.model().shipModel().setShipX(200);
+        level.model().shipModel().setShipY(200);
+        level.model().tick();
+    }
+    CHECK_FALSE(rock->isMaterialising());
+    CHECK_FALSE(rock->isVisible());
+    level.model().shipModel().setShipX(1900);
+    level.model().shipModel().setShipY(1900);
+    level.model().tick();
+    CHECK(rock->isMaterialising());
+}
+
+TEST_CASE("A moving ricocheting object doesn't respawn once its time to live is up")
+{
+    TestLevel level(rockLevel(
+        200, 200, R"("ricochet": { "angle": 0, "speed": 1, "timeToLive": 0.5 })", BOX));
+    auto rock = level.shape("rock");
+    for (int tick = 0; tick < 3 * TICKS_PER_SECOND; ++tick) {
+        level.model().tick();
+    }
+    CHECK_FALSE(rock->isMaterialising());
+    CHECK_FALSE(rock->isVisible());
 }

@@ -300,8 +300,9 @@ void View::draw(QPainter& painter, const QSizeF& canvasSize) const
     QTransform arenaTransform
         = arenaToCanvas(ship.x(), ship.y(), ship.rotation(), canvasSize, centre);
     for (const auto& shape : m_model.getAllDynamicObjects()) {
-        // (Imploding shapes are inactive, but still drawn until they've gone)
-        if (shape->isVisible() && (shape->IsActive() || shape->isImploding())) {
+        // (Imploding and materialising shapes are inactive, but still drawn)
+        if (shape->isVisible()
+            && (shape->IsActive() || shape->isImploding() || shape->isMaterialising())) {
             drawShape(painter, arenaTransform, *shape);
         }
         // The capture field goes just under the ship
