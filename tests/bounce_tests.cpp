@@ -36,6 +36,13 @@ constexpr float THRUST = 6.f / 1000.f;
 // reached, for comparison
 const std::string WALL_LEVEL = R"({ "formatVersion": 2, "ship": { "x": 0, "y": 0 },
   "walls": [ { "points": [[-5000, 100], [5000, 100]] } ] })";
+// The same, as a soft wall
+const std::string SOFT_WALL_LEVEL = R"({ "formatVersion": 2, "ship": { "x": 0, "y": 0 },
+  "softWalls": [ { "points": [[-5000, 100], [5000, 100]] } ] })";
+// A soft wall and a hard wall in the same place
+const std::string SOFT_AND_HARD_WALL_LEVEL = R"({ "formatVersion": 2, "ship": { "x": 0, "y": 0 },
+  "walls": [ { "points": [[-5000, 100], [5000, 100]] } ],
+  "softWalls": [ { "points": [[-5000, 100], [5000, 100]] } ] })";
 const std::string NO_WALL_LEVEL = R"({ "formatVersion": 2, "ship": { "x": 0, "y": 0 },
   "walls": [ { "points": [[-5000, 10000], [5000, 10000]] } ] })";
 
@@ -70,6 +77,7 @@ void tick(GameModel& model)
     auto [collideeType, collider] = model.collisionDetect();
     if (collider && collideeType == GameShapeType::SHIP
         && (collider->getGameShapeType() == GameShapeType::OBSTRUCTION
+            || collider->getGameShapeType() == GameShapeType::SOFT_WALL
             || collider->getGameShapeType() == GameShapeType::BREAKABLE)) {
         model.shieldImpact(model.bounceShip());
     }
@@ -286,6 +294,74 @@ TEST_CASE("Shield damage depends on the speed of impact")
         model.shieldImpact({ 2.0 });
         CHECK(model.shield() == 0.0);
     }
+}
+
+TEST_CASE("Soft walls only weaken the shield when hit at 3 m/s or more")
+{
+    TestLevel level(SOFT_WALL_LEVEL);
+    GameModel& model = level.model();
+    // 3 m/s is 0.0975 units per tick
+
+    SECTION("Slower impacts do no damage")
+    {
+        model.shieldImpact({ 0.09, false, true });
+        CHECK(model.shield() == 1.0);
+        model.shieldImpact({ 0.02, true, true });
+        CHECK(model.shield() == 1.0);
+    }
+    SECTION("Faster ones do the same damage as on any other wall")
+    {
+        model.shieldImpact({ 0.16, false, true });
+        CHECK(model.shield() == Catch::Approx(0.45));
+    }
+}
+
+namespace {
+
+// Drops the upright ship, tail first, from (0, 60) onto the level's
+// obstacles at the given speed in units per tick, and returns its shield
+// afterwards
+double shieldAfterDrop(const std::string& levelContents, double speed)
+{
+    TestLevel level(levelContents);
+    GameModel& model = level.model();
+    auto& ship = model.shipModel();
+    ship.setShipY(60.0);
+    ship.setDy(-speed);
+    for (int n = 0; n < 600; ++n) {
+        tick(model);
+    }
+    return model.shield();
+}
+
+} // namespace
+
+TEST_CASE("The ship bounces off a soft wall as off a wall, but only fast impacts damage it")
+{
+    // 2 m/s and 5 m/s
+    constexpr double SLOW = 0.065;
+    constexpr double FAST = 0.1625;
+    CHECK(dropShip(SOFT_WALL_LEVEL).upwardSpeed == Catch::Approx(dropShip(WALL_LEVEL).upwardSpeed));
+    CHECK(shieldAfterDrop(SOFT_WALL_LEVEL, SLOW) == 1.0);
+    CHECK(shieldAfterDrop(WALL_LEVEL, SLOW) < 1.0);
+    CHECK(shieldAfterDrop(SOFT_WALL_LEVEL, FAST) < 1.0);
+    CHECK(shieldAfterDrop(SOFT_WALL_LEVEL, FAST) == Catch::Approx(shieldAfterDrop(WALL_LEVEL, FAST)));
+    // Hitting a hard wall at the same time counts as hitting a hard wall
+    CHECK(shieldAfterDrop(SOFT_AND_HARD_WALL_LEVEL, SLOW) < 1.0);
+}
+
+TEST_CASE("Rotating into a soft wall doesn't weaken the shield")
+{
+    TestLevel level(SOFT_WALL_LEVEL);
+    GameModel& model = level.model();
+    auto& ship = model.shipModel();
+    // Stationary, with the wings just above the wall
+    ship.setShipY(80.5);
+    ship.setRotationDelta(ROTATION_PER_TICK);
+    for (int n = 0; n < 600; ++n) {
+        tick(model);
+    }
+    CHECK(model.shield() == 1.0);
 }
 
 TEST_CASE("Impacts in quick succession only weaken the shield once")

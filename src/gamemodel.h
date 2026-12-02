@@ -68,6 +68,8 @@ struct Impact {
     // The ship had to be pushed clear of the obstacle, e.g. after rotating
     // into it
     bool pushed { false };
+    // The ship only hit soft walls, which slow impacts don't damage it on
+    bool soft { false };
 };
 
 // A piece of debris falling into a gravity object, to show its field
@@ -226,6 +228,8 @@ private:
     // Shape::contact())
     std::optional<Shape::Contact> shipContact() const;
     bool shipTouchesObstacle() const;
+    // Whether it touches any obstacle other than a soft wall
+    bool shipTouchesHardObstacle() const;
     // Changes the ship's motion and spin as it's hit at the contact by
     // something moving at obstacleVelocity, whose mass relative to the ship's
     // is 1 / obstacleInverseMass (so 0 for walls, which don't move). Returns

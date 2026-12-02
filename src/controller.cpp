@@ -488,6 +488,7 @@ void Controller::collisionChecks()
             case GameShapeType::NEUTRAL:
                 break;
             case GameShapeType::OBSTRUCTION:
+            case GameShapeType::SOFT_WALL:
             case GameShapeType::SPECIAL:
             case GameShapeType::BREAKABLE:
                 // (Only ricochets break breakables: to the ship they're walls)

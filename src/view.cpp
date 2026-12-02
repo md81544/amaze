@@ -1,4 +1,5 @@
 #include "view.h"
+#include "appearance.h"
 #include "audio.h"
 #include "exceptions.h"
 #include "fonts.h"
@@ -21,6 +22,8 @@
 #include <cmath>
 #include <format>
 #include <numbers>
+#include <utility>
+#include <vector>
 
 namespace marengo {
 namespace amaze {
@@ -608,6 +611,10 @@ void View::drawShape(QPainter& painter, const QTransform& arenaTransform, const 
     // Shape lines are relative to the shape's position in the arena
     QTransform transform
         = QTransform::fromTranslate(shape.getPosX(), shape.getPosY()) * arenaTransform;
+    // Soft walls are "padded": a dark core line runs along them. The cores are
+    // drawn after all the lines, so where lines meet the cores join up.
+    const bool padded = shape.getGameShapeType() == GameShapeType::SOFT_WALL;
+    std::vector<std::pair<QLineF, QPen>> cores;
 
     for (const auto& sl : shape.getVec()) {
         uint8_t r = sl.r;
@@ -626,13 +633,14 @@ void View::drawShape(QPainter& painter, const QTransform& arenaTransform, const 
             g *= FUEL_NOT_NEEDED_BRIGHTNESS;
             b *= FUEL_NOT_NEEDED_BRIGHTNESS;
         }
-        if (m_model.getGameState() == GameState::Menu
-            || m_model.getGameState() == GameState::Paused) {
-            // Dim everything
-            r *= 0.4;
-            g *= 0.4;
-            b *= 0.4;
-        }
+        // Dim everything in the menu, or when paused
+        const double dim = m_model.getGameState() == GameState::Menu
+                || m_model.getGameState() == GameState::Paused
+            ? 0.4
+            : 1.0;
+        r *= dim;
+        g *= dim;
+        b *= dim;
         // The pen is applied after mapping to the canvas, so line widths
         // aren't affected by the shape's or view's scaling
         painter.setPen(QPen(
@@ -640,7 +648,26 @@ void View::drawShape(QPainter& painter, const QTransform& arenaTransform, const 
             sl.lineThickness * LINE_THICKNESS_SCALE,
             Qt::SolidLine,
             Qt::RoundCap));
-        painter.drawLine(transform.map(QLineF(sl.x0, sl.y0, sl.x1, sl.y1)));
+        const QLineF line = transform.map(QLineF(sl.x0, sl.y0, sl.x1, sl.y1));
+        painter.drawLine(line);
+        if (padded) {
+            const auto& core = appearance::SOFT_WALL_CORE;
+            cores.emplace_back(
+                line,
+                QPen(
+                    QColor(
+                        static_cast<int>(core.r * dim),
+                        static_cast<int>(core.g * dim),
+                        static_cast<int>(core.b * dim),
+                        sl.a),
+                    sl.lineThickness * LINE_THICKNESS_SCALE * core.thickness,
+                    Qt::SolidLine,
+                    Qt::RoundCap));
+        }
+    }
+    for (const auto& [line, pen] : cores) {
+        painter.setPen(pen);
+        painter.drawLine(line);
     }
 }
 

@@ -84,6 +84,12 @@ constexpr double SHIELD_DAMAGE_MAX_SPEED = 0.3;
 // bouncing a few times as it comes to rest against a wall. Only damage more
 // than the earlier impact's is taken.
 constexpr int SHIELD_IMPACT_TICKS = 60;
+// Impacts with soft walls (only) slower than this, in m/s as shown on the
+// velocity readout, don't weaken the shield. Faster ones weaken it as hitting
+// any other wall would.
+constexpr double SOFT_WALL_DAMAGE_MIN_SPEED_MPS = 3.0;
+constexpr double SOFT_WALL_DAMAGE_MIN_SPEED
+    = SOFT_WALL_DAMAGE_MIN_SPEED_MPS / (TICKS_PER_SECOND * METRES_PER_UNIT);
 
 // Gravity pulls within this many times its value of an object's centre
 constexpr double GRAVITY_RANGE = 25.0;
@@ -139,8 +145,8 @@ std::shared_ptr<GameShape> newSmallRock()
 bool isObstacle(const GameShape& shape)
 {
     const GameShapeType type = shape.getGameShapeType();
-    return type == GameShapeType::OBSTRUCTION || type == GameShapeType::BREAKABLE
-        || (type == GameShapeType::SPECIAL && !shape.ricochets());
+    return type == GameShapeType::OBSTRUCTION || type == GameShapeType::SOFT_WALL
+        || type == GameShapeType::BREAKABLE || (type == GameShapeType::SPECIAL && !shape.ricochets());
 }
 
 // Whether a shape is a wall to something, which breakables are too if it
@@ -148,7 +154,7 @@ bool isObstacle(const GameShape& shape)
 bool isWall(const GameShape& shape, bool breakablesAreWalls)
 {
     const GameShapeType type = shape.getGameShapeType();
-    return type == GameShapeType::OBSTRUCTION
+    return type == GameShapeType::OBSTRUCTION || type == GameShapeType::SOFT_WALL
         || (breakablesAreWalls && type == GameShapeType::BREAKABLE);
 }
 
@@ -472,6 +478,17 @@ std::optional<Shape::Contact> GameModel::shipContact() const
         return std::nullopt;
     }
     return Shape::Contact { pointSum / touching, normalSum / length };
+}
+
+bool GameModel::shipTouchesHardObstacle() const
+{
+    for (const auto& obj : m_allDynamicGameShapes) {
+        if (obj->IsActive() && isObstacle(*obj) && obj->getGameShapeType() != GameShapeType::SOFT_WALL
+            && m_shipModel->shipGameShape()->intersectCheck(obj)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool GameModel::shipTouchesObstacle() const
@@ -979,6 +996,8 @@ Impact GameModel::bounceShip()
     QPointF move = ship.lastMove();
     std::optional<QPointF> normal;
     double impactSpeed = 0.0;
+    // Whether everything the ship hit is soft
+    bool soft = !shipTouchesHardObstacle();
 
     if (contact) {
         normal = contact->normal;
@@ -989,6 +1008,9 @@ Impact GameModel::bounceShip()
     // into something (or a special object moved into it) it's then clear.
     ship.revertPosition();
     bool pushed = shipTouchesObstacle();
+    if (pushed && shipTouchesHardObstacle()) {
+        soft = false;
+    }
 
     // Rotating is never blocked by an obstacle, as that can leave the ship
     // unable to turn away from it; the ship is pushed clear instead. Only if
@@ -1014,7 +1036,7 @@ Impact GameModel::bounceShip()
         }
     }
 
-    return Impact { std::max(impactSpeed, 0.0), pushed };
+    return Impact { std::max(impactSpeed, 0.0), pushed, soft };
 }
 
 double GameModel::gravitationalPull() const
@@ -1038,7 +1060,7 @@ void GameModel::shieldImpact(const Impact& impact)
     if (impact.pushed) {
         impactSpeed = std::max(impactSpeed, SHIELD_DAMAGE_MIN_SPEED);
     }
-    if (impactSpeed < SHIELD_DAMAGE_MIN_SPEED) {
+    if (impactSpeed < (impact.soft ? SOFT_WALL_DAMAGE_MIN_SPEED : SHIELD_DAMAGE_MIN_SPEED)) {
         return;
     }
     double severity = std::min(

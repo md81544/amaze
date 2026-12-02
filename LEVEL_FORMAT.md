@@ -76,6 +76,7 @@ A level file is a UTF-8 JSON object. For example:
 | `exit` | [Exit](#exit) | none | The exit. A level has at most one. |
 | `fuel` | array of [Fuel](#fuel) | `[]` | Fuel to collect |
 | `walls` | array of [Polyline](#polyline) | `[]` | Obstructions |
+| `softWalls` | array of [Polyline](#polyline) | `[]` | Walls which only damage the ship when hit fast; see [Soft wall](#soft-wall). (Older programs, which don't know about them, ignore them, so a level with them plays without them.) |
 | `breakables` | array of [Breakable](#breakable) | `[]` | Walls which ricochets break |
 | `decorations` | array of [Polyline](#polyline) | `[]` | Lines which are only drawn: the ship passes over them. (Older programs, which don't know about them, ignore them.) |
 | `specialObjects` | array of [Special object](#special-object) | `[]` | Obstructions which can move, spin and/or pull the ship with gravity |
@@ -124,6 +125,16 @@ A sequence of connected straight lines: each point is joined to the next.
 | `points` | array of `[x, y]` | (required) | At least two points |
 | `closed` | boolean | `false` | If true, the last point is also joined to the first |
 | `thickness` | number | depends on use (see [Appearance](#appearance-for-reference)) | Line thickness |
+
+## Soft wall
+
+A wall which, like any other, the ship and ricochets bounce off, but which
+doesn't damage the ship when it hits it slower than 3 m/s (as shown on the
+velocity readout). That's the speed of the part of the ship which hits the
+wall, towards the wall, so a glancing blow can be much faster. Faster impacts
+do the same damage as hitting an ordinary wall at that speed. If the ship hits
+an ordinary wall (or any other obstruction) at the same time, the impact counts
+as hitting that.
 
 ## Breakable
 
@@ -243,6 +254,7 @@ because level_designer draws items the same way.
 | Item | Colour (RGB) | Default thickness |
 |---|---|---|
 | Walls | 255, 0, 0 | 2 |
+| Soft walls | 255, 0, 0, "padded" with a core line along them in 60, 0, 0, 0.45 of the line's thickness (drawn after all the lines, so the cores join up where lines meet) | 2 |
 | Breakables | 255, 150, 50 | 6 |
 | Decorations | 0, 90, 0 (slightly lighter than amaze's background grid, which is 0, 32, 0); level_designer, whose grid is brighter (0, 100, 0), draws them in 0, 170, 0 | 2 |
 | Special objects | 255, 172, 163 | 6 |

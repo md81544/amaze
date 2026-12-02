@@ -166,6 +166,21 @@ TEST_CASE("A fast ricocheting object doesn't pass through a thin wall")
     CHECK(rock->getVelocity().x() == Approx(-25));
 }
 
+TEST_CASE("A ricocheting object bounces off a soft wall")
+{
+    TestLevel level(R"({ "formatVersion": 2, "ship": { "x": 1900, "y": 1900 },
+      "softWalls": [ { "points": [[300, 0], [300, 1000]] } ],
+      "specialObjects": [ {
+        "lines": [ { "points": [[195, 495], [205, 495], [205, 505], [195, 505]], "closed": true } ],
+        "ricochet": { "angle": -90, "speed": 2 }, "name": "rock" } ] })");
+    auto rock = level.shape("rock");
+    for (int tick = 0; tick < 100; ++tick) {
+        level.model().tick();
+        REQUIRE(rock->getPosX() < 300);
+    }
+    CHECK(rock->getVelocity().x() == Approx(-2));
+}
+
 TEST_CASE("A ricocheting object is pulled by other objects' gravity")
 {
     // Moving right, past a gravity object above it

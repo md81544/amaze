@@ -102,6 +102,7 @@ TEST_CASE("Each item becomes a shape, with the standard appearance")
       "exit": { "x": 1200, "y": 300 },
       "fuel": [ { "x": 100, "y": 200 }, { "x": 300, "y": 400, "thickness": 4 } ],
       "walls": [ { "points": [[400, 650], [450, 650], [450, 700]] }, { "points": [[0, 0], [5, 5]], "thickness": 1 } ],
+      "softWalls": [ { "points": [[100, 100], [150, 100]] } ],
       "breakables": [ { "lines": [ { "points": [[700, 550], [700, 650]] }, { "points": [[900, 550], [900, 650]] } ] } ],
       "specialObjects": [
         { "lines": [ { "points": [[0, 0], [10, 10]] } ], "name": "mover" }
@@ -124,6 +125,10 @@ TEST_CASE("Each item becomes a shape, with the standard appearance")
           == std::vector<LineKey> { { 0, 0, 5, 5, 255, 0, 0, 255, 1 },
                                     { 400, 650, 450, 650, 255, 0, 0, 255, 2 },
                                     { 450, 650, 450, 700, 255, 0, 0, 255, 2 } });
+
+    const auto softWalls = shapesOf(GameShapeType::SOFT_WALL);
+    REQUIRE(softWalls.size() == 1);
+    CHECK(lineKeys(*softWalls[0]) == std::vector<LineKey> { { 100, 100, 150, 100, 255, 0, 0, 255, 2 } });
 
     const auto breakables = shapesOf(GameShapeType::BREAKABLE);
     REQUIRE(breakables.size() == 1); // breaks as a whole

@@ -24,6 +24,7 @@ enum class GameShapeType {
     KEY,
     EXIT,
     BREAKABLE, // acts like OBSTRUCTION, but a ricochet breaks it
+    SOFT_WALL, // acts like OBSTRUCTION, but slow impacts don't damage the ship
     SPECIAL // can move, spin and/or pull the ship with gravity
 };
 

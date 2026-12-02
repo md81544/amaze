@@ -111,6 +111,11 @@ LevelData readJsonLevel(const std::string& contents)
         addLines(*walls, data.walls, WALL);
         level.shapes.push_back(std::move(walls));
     }
+    if (!data.softWalls.empty()) {
+        auto softWalls = newShape(GameShapeType::SOFT_WALL, "soft_walls");
+        addLines(*softWalls, data.softWalls, SOFT_WALL);
+        level.shapes.push_back(std::move(softWalls));
+    }
     for (std::size_t i = 0; i < data.breakables.size(); ++i) {
         auto breakable = newShape(GameShapeType::BREAKABLE, std::format("breakable_{}", i));
         addLines(*breakable, data.breakables[i].lines, BREAKABLE);
