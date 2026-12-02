@@ -30,6 +30,10 @@ namespace amaze {
 // tuned for this rate.
 constexpr int TICKS_PER_SECOND = 120;
 
+// For speeds shown to the player, the ship (39 units from nose to the tips of
+// its fins) is taken to be 10m long
+constexpr double METRES_PER_UNIT = 10.0 / 39.0;
+
 // The capture field (see GameModel::setCaptureHeld()) can be on for this long
 // from fully charged, and takes this long to recharge from empty
 constexpr double CAPTURE_SECONDS = 2.0;

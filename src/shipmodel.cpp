@@ -1,4 +1,5 @@
 #include "shipmodel.h"
+#include "gamemodel.h"
 #include "log.h" // IWYU pragma: keep
 #include "utils.h"
 
@@ -18,7 +19,13 @@ constexpr double SPIN_DAMPING = 0.97;
 
 // The amount the ship slows per tick; this is multipled by motion, so
 // the closer to 1.0 it is, the slower the ship slows by itself. 0.0 - 1.0
-constexpr double FRICTION = 0.9995; 
+constexpr double FRICTION = 0.9995;
+
+// When not thrusting, the ship comes to a complete stop once it's moving
+// slower than this (in m/s, as shown on the velocity readout)
+constexpr double STOP_SPEED_MPS = 0.2;
+// The same, in units per tick
+constexpr double STOP_SPEED = STOP_SPEED_MPS / (TICKS_PER_SECOND * METRES_PER_UNIT);
 
 // The ship's colour at full shield, fading towards the empty shield colour
 // as the shield weakens
@@ -217,6 +224,11 @@ void ShipModel::updateShipPosition()
     // atmospheric friction:
     m_dx *= FRICTION;
     m_dy *= FRICTION;
+
+    if (!m_isAccelerating && std::hypot(m_dx, m_dy) < STOP_SPEED) {
+        m_dx = 0.0;
+        m_dy = 0.0;
+    }
 
     m_velocity = sqrt((m_dx * m_dx) + (m_dy * m_dy));
 

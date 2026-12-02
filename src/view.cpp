@@ -72,9 +72,6 @@ constexpr double PANEL_BEZEL_INSET = 5.0;
 // vignette, out to where it's mostly dark, keeps this far clear of the panel
 constexpr double PANEL_VIEW_CLEARANCE = 20.0;
 
-// For the velocity readout, the ship (39 units from nose to the tips of its
-// fins) is taken to be 10m long
-constexpr double METRES_PER_UNIT = 10.0 / 39.0;
 // The gravitational field is shown as a percentage of this pull (in units per
 // tick per tick): the keyboard's full thrust, so 100% or more means it can't
 // be escaped by thrusting directly away from it (except, perhaps, with a
