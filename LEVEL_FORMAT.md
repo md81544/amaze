@@ -254,7 +254,7 @@ because level_designer draws items the same way.
 | Item | Colour (RGB) | Default thickness |
 |---|---|---|
 | Walls | 255, 0, 0 | 2 |
-| Soft walls | 160, 90, 255 | 2 |
+| Soft walls | 64, 36, 102 (a dimmed violet); level_designer draws them in 160, 90, 255 | 2 |
 | Breakables | 255, 150, 50 | 6 |
 | Decorations | 0, 90, 0 (slightly lighter than amaze's background grid, which is 0, 32, 0); level_designer, whose grid is brighter (0, 100, 0), draws them in 0, 170, 0 | 2 |
 | Special objects | 255, 172, 163 | 6 |
