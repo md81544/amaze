@@ -372,6 +372,29 @@ TEST_CASE("Fired ballast behaves as any other ricochet")
     }
 }
 
+TEST_CASE("A ricochet can't touch the ship through a wall the ship pokes through")
+{
+    // A thin wall across the ship's nose (whose tip is at y = 480), as if the
+    // ship had just rotated into it, and the rock coming down onto the tip of
+    // the nose from beyond the wall
+    const std::string poking
+        = level(0, 500, 470, 180, 0.5, R"({ "points": [[450, 487], [550, 487]] })");
+    SECTION("It isn't captured")
+    {
+        TestLevel test(poking);
+        test.model().setCaptureHeld(true);
+        CHECK_FALSE(runUntilHit(test).has_value());
+        CHECK(test.model().capturedRicochets() == 0);
+        CHECK(test.shape("rock")->IsActive());
+    }
+    SECTION("It doesn't damage the ship")
+    {
+        TestLevel test(poking);
+        CHECK_FALSE(runUntilHit(test).has_value());
+        CHECK(test.model().shield() == 1);
+    }
+}
+
 TEST_CASE("Ballast can't be fired with a wall in the way")
 {
     // A wall just in front of the ship's nose

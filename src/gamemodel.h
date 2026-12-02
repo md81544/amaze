@@ -281,6 +281,8 @@ private:
     std::optional<Shape::Contact> wallContact(
         const GameShape& shape, bool breakablesAreWalls = false) const;
     bool touchesWall(const GameShape& shape, bool breakablesAreWalls = false) const;
+    // Whether a wall (or breakable) lies across the line between two points
+    bool wallBetween(QPointF a, QPointF b) const;
     // Moves the ship away from obstacles it's touching, until it's clear or
     // has moved a limited distance. Returns true if it's clear.
     bool pushShipClear();

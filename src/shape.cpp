@@ -270,6 +270,18 @@ bool Shape::intersectCheck(std::shared_ptr<Shape> s) const
     return false;
 }
 
+bool Shape::touchesSegment(QPointF a, QPointF b) const
+{
+    const QLineF segment(a, b);
+    for (const auto& mine : m_shapeLines) {
+        const QLineF myLine(mine.x0 + m_x, mine.y0 + m_y, mine.x1 + m_x, mine.y1 + m_y);
+        if (linesTouch(myLine, segment)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::optional<Shape::Contact> Shape::contact(const std::shared_ptr<Shape>& other) const
 {
     QPointF centre(m_x, m_y);

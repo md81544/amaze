@@ -57,6 +57,8 @@ public:
         int lineThickness);
     void clear();
     bool intersectCheck(std::shared_ptr<Shape>) const;
+    // Whether any of this shape's lines touches the line segment from a to b
+    bool touchesSegment(QPointF a, QPointF b) const;
     // If this shape touches the other one, returns where, and the direction
     // pushing this shape away from the other one (i.e. to bounce in). Returns
     // nullopt if not touching, or if the directions of the touched lines

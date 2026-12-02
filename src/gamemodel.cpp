@@ -550,6 +550,16 @@ bool GameModel::touchesWall(const GameShape& shape, bool breakablesAreWalls) con
     return false;
 }
 
+bool GameModel::wallBetween(QPointF a, QPointF b) const
+{
+    for (const auto& obj : m_allDynamicGameShapes) {
+        if (obj->IsActive() && isWall(*obj, true) && obj->touchesSegment(a, b)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void GameModel::moveRicochet(const std::shared_ptr<GameShape>& rock)
 {
     GameShape& shape = *rock;
@@ -664,8 +674,13 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
         }
         return false;
     }
-    if (ship->isVisible() && rock->intersectCheck(ship)) {
-        const QPointF position(rock->getPosX(), rock->getPosY());
+    const QPointF position(rock->getPosX(), rock->getPosY());
+    // The ship can be poking through a thin wall at this point (e.g. having
+    // rotated into it), as it's only pushed clear after the ricochets have
+    // moved (see bounceShip()). A ricochet on the far side of the wall
+    // mustn't then be captured, or hit the ship, through it.
+    if (ship->isVisible() && rock->intersectCheck(ship)
+        && !wallBetween(QPointF(m_shipModel->x(), m_shipModel->y()), position)) {
         if (!ballastFull()
             && (rock->isCaught() || (captureActive() && inCaptureAngle(position)))) {
             // Taken on board, as ballast, which lasts until it's fired and
