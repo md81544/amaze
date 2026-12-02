@@ -1,4 +1,5 @@
 #include "view.h"
+#include "appearance.h"
 #include "audio.h"
 #include "exceptions.h"
 #include "fonts.h"
@@ -608,6 +609,9 @@ void View::drawShape(QPainter& painter, const QTransform& arenaTransform, const 
     // Shape lines are relative to the shape's position in the arena
     QTransform transform
         = QTransform::fromTranslate(shape.getPosX(), shape.getPosY()) * arenaTransform;
+    const double thicknessScale = shape.getGameShapeType() == GameShapeType::SOFT_WALL
+        ? appearance::SOFT_WALL_DRAWN_THICKNESS_SCALE
+        : 1.0;
 
     for (const auto& sl : shape.getVec()) {
         uint8_t r = sl.r;
@@ -637,7 +641,7 @@ void View::drawShape(QPainter& painter, const QTransform& arenaTransform, const 
         // aren't affected by the shape's or view's scaling
         painter.setPen(QPen(
             QColor(r, g, b, sl.a),
-            sl.lineThickness * LINE_THICKNESS_SCALE,
+            sl.lineThickness * LINE_THICKNESS_SCALE * thicknessScale,
             Qt::SolidLine,
             Qt::RoundCap));
         painter.drawLine(transform.map(QLineF(sl.x0, sl.y0, sl.x1, sl.y1)));
