@@ -452,7 +452,7 @@ TEST_CASE("A ricochet the capture field has hold of is captured wherever it touc
     CHECK(test.model().shield() == 1);
 }
 
-TEST_CASE("The capture field lets go of a ricochet when it's switched off")
+TEST_CASE("The capture field keeps hold of a ricochet when it's switched off, and captures it")
 {
     TestLevel test(approachLevel(180, 1, { 500, 440 }));
     auto rock = test.shape("rock");
@@ -466,6 +466,78 @@ TEST_CASE("The capture field lets go of a ricochet when it's switched off")
     }
     REQUIRE(rock->isCaught());
     test.model().setCaptureHeld(false);
+    REQUIRE_FALSE(test.model().captureActive());
+    const auto hit = runUntilHit(test);
+    REQUIRE(hit.has_value());
+    CHECK(hit->target == RicochetHit::Target::Captured);
+    CHECK(test.model().capturedRicochets() == 1);
+    CHECK(test.model().shield() == 1);
+    // The field's charge recharges as usual meanwhile, not having been used
+    // to finish the capture
+    CHECK(test.model().captureCharge() > 0.9);
+}
+
+TEST_CASE("The capture field keeps hold of a ricochet when its charge runs out, and captures it")
+{
+    // Straight down onto the nose, reaching the field just before its charge
+    // runs out (with the field held on all the time)
+    TestLevel test(level(0, 500, 500 - CAPTURE_FAR - 1 - (CAPTURE_TICKS - 5), 180, 1));
+    auto rock = test.shape("rock");
+    GameModel& model = test.model();
+    bool ranOutWhileCaught = false;
+    std::optional<RicochetHit> hit;
+    for (int tick = 0; tick < 5 * TICKS_PER_SECOND && !hit; ++tick) {
+        model.setCaptureHeld(true);
+        model.tick();
+        if (rock->isCaught() && !model.captureActive()) {
+            ranOutWhileCaught = true;
+        }
+        auto hits = model.takeRicochetHits();
+        if (!hits.empty()) {
+            hit = hits[0];
+        }
+    }
+    REQUIRE(ranOutWhileCaught);
+    REQUIRE(hit.has_value());
+    CHECK(hit->target == RicochetHit::Target::Captured);
+    CHECK(model.captureCharge() < 0.1);
+    CHECK(model.shield() == 1);
+}
+
+TEST_CASE("A ricochet pulled against a wall by the capture field bounces away once it's off")
+{
+    // A stationary rock just beyond a wall in front of the ship
+    TestLevel test(level(0, 500, 445, 0, 0, R"({ "points": [[440, 460], [560, 460]] })"));
+    auto rock = test.shape("rock");
+    GameModel& model = test.model();
+    model.setCaptureHeld(true);
+    test.ticks(60);
+    model.setCaptureHeld(false);
+    test.ticks(2 * TICKS_PER_SECOND);
+    // Not stuck to the wall, nor pulled through it
+    CHECK(model.capturedRicochets() == 0);
+    CHECK(model.shield() == 1);
+    CHECK(rock->IsActive());
+    CHECK_FALSE(rock->isCaught());
+    CHECK(speedOf(*rock) > 0.1);
+    CHECK(rock->getPosY() < 460);
+}
+
+TEST_CASE("The capture field lets go of a ricochet that gets out of its reach")
+{
+    TestLevel test(approachLevel(180, 1, { 500, 440 }));
+    auto rock = test.shape("rock");
+    int ticks = 0;
+    while (!rock->isCaught() && ticks++ < 5 * TICKS_PER_SECOND) {
+        if (std::hypot(rock->getPosX() - 500, rock->getPosY() - 500) < CAPTURE_FAR + 10) {
+            test.model().setCaptureHeld(true);
+        }
+        test.model().tick();
+    }
+    REQUIRE(rock->isCaught());
+    test.model().setCaptureHeld(false);
+    // (Knocked well away, e.g. by something else)
+    rock->setPos(500, 500 - CAPTURE_FAR - 50);
     test.model().tick();
     CHECK_FALSE(rock->isCaught());
 }

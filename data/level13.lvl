@@ -31,7 +31,7 @@
       "lines": [
         { "points": [[250, 410], [239, 414], [232, 398], [227, 400], [224, 394], [247, 385], [249, 391], [243, 393]], "closed": true }
       ],
-      "ejector": { "angle": 187, "speed": 0.39, "period": 2, "timeToLive": 14 }
+      "ejector": { "angle": 187, "speed": 0.39, "period": 3, "timeToLive": 15 }
     },
     {
       "lines": [

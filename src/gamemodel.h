@@ -170,7 +170,11 @@ public:
 
     // The capture field is on while its control is held (and it has some
     // charge): ricochets in front of the ship are pulled towards it, and are
-    // captured rather than doing damage if they hit it from in front. Its
+    // captured rather than doing damage if they hit it from in front. Once it
+    // has hold of a ricochet, it's captured wherever it touches the ship,
+    // even if the field is switched off or runs out of charge meanwhile
+    // (unless it gets out of reach, bounces off a wall, or the ballast fills
+    // up first). Its
     // charge runs down while it's on, lasting CAPTURE_SECONDS from full, and
     // recharges while it's off, taking CAPTURE_RECHARGE_SECONDS from empty.
     // It can be switched on again whenever it has some charge. If it runs
@@ -252,9 +256,12 @@ private:
     void removeFinishedEjectedRicochets();
     // Whether a point is within the capture field's angle of the ship's direction
     bool inCaptureAngle(QPointF point) const;
-    // The velocity of a ricochet at the point after a tick in the capture
-    // field: slowed relative to the ship, and pulled towards its nose (the
-    // same velocity if the field isn't on, or the point isn't in it)
+    // Whether the capture field is on and the point is in it (within its
+    // angle and reach)
+    bool inCaptureField(QPointF point) const;
+    // The velocity of a ricochet at the point after a tick of being reeled
+    // in by the capture field: slowed relative to the ship, and pulled
+    // towards its nose
     QPointF captureVelocity(QPointF point, QPointF velocity) const;
     void tickCapture();
     bool m_captureOn { false };

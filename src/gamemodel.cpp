@@ -543,17 +543,21 @@ void GameModel::moveRicochet(const std::shared_ptr<GameShape>& rock)
         }
     }
     if (!shape.isLeavingShip()) {
-        // Once the capture field has hold of a ricochet, it keeps it (see
-        // ricochetHit()) while the field's on and the ricochet's within its reach
+        // The capture field reels in ricochets while they're in it. Once it
+        // has hold of one, it's taken on board if it reaches the ship (see
+        // ricochetHit()), even if the field is switched off (or runs out of
+        // charge) meanwhile, or it leaves the field's angle. It's let go if
+        // it gets out of the field's reach, bounces off a wall (so isn't
+        // heading in any more), or the ballast fills up (so it can't be taken
+        // on board).
         const QPointF position(shape.getPosX(), shape.getPosY());
-        const QPointF captured = captureVelocity(position, velocity);
         const QPointF offset = position - QPointF(m_shipModel->x(), m_shipModel->y());
-        if (captured != velocity) {
+        if (inCaptureField(position)) {
             shape.setCaught(true);
-        } else if (!captureActive() || std::hypot(offset.x(), offset.y()) > CAPTURE_FAR) {
+            velocity = captureVelocity(position, velocity);
+        } else if (std::hypot(offset.x(), offset.y()) > CAPTURE_FAR || ballastFull()) {
             shape.setCaught(false);
         }
-        velocity = captured;
     }
     shape.setVelocity(velocity);
 
@@ -572,7 +576,10 @@ void GameModel::moveRicochet(const std::shared_ptr<GameShape>& rock)
         if (!touchesWall(shape, breakablesAreWalls)) {
             continue;
         }
-        // Bounce off the wall: unlike the ship, it keeps all its speed
+        // Bounce off the wall: unlike the ship, it keeps all its speed. The
+        // capture field lets go of it, as it's no longer heading in (though
+        // it gets hold of it again if it's still in the field).
+        shape.setCaught(false);
         if (auto contact = wallContact(shape, breakablesAreWalls)) {
             const double towards = QPointF::dotProduct(velocity, contact->normal);
             if (towards < 0.0) {
@@ -642,7 +649,8 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
     }
     if (ship->isVisible() && rock->intersectCheck(ship)) {
         const QPointF position(rock->getPosX(), rock->getPosY());
-        if (captureActive() && (inCaptureAngle(position) || rock->isCaught())) {
+        if (!ballastFull()
+            && (rock->isCaught() || (captureActive() && inCaptureAngle(position)))) {
             // Taken on board, as ballast, which lasts until it's fired and
             // hits something
             rock->setIsActive(false);
@@ -679,17 +687,17 @@ bool GameModel::inCaptureAngle(QPointF point) const
     return cosine >= std::cos(CAPTURE_HALF_ANGLE * std::numbers::pi / 180.0);
 }
 
+bool GameModel::inCaptureField(QPointF point) const
+{
+    const QPointF offset = point - QPointF(m_shipModel->x(), m_shipModel->y());
+    return captureActive() && inCaptureAngle(point)
+        && std::hypot(offset.x(), offset.y()) <= CAPTURE_FAR;
+}
+
 QPointF GameModel::captureVelocity(QPointF point, QPointF velocity) const
 {
-    if (!captureActive() || !inCaptureAngle(point)) {
-        return velocity;
-    }
     const auto& ship = *m_shipModel;
     const QPointF centre(ship.x(), ship.y());
-    const QPointF offset = point - centre;
-    if (std::hypot(offset.x(), offset.y()) > CAPTURE_FAR) {
-        return velocity;
-    }
     // Slowed relative to the ship (which moves by -(dX, dY) each tick), so
     // it's carried along with it
     const QPointF shipVelocity(-ship.dX(), -ship.dY());
