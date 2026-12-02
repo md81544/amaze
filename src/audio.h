@@ -24,8 +24,9 @@ public:
 
     // Load a sound & supply a key to reference it
     void soundLoad(const std::string& key, const std::string& filename);
-    // Play once at full volume, unless already playing
-    void soundPlay(const std::string& key);
+    // Play once at the given volume (0 to 1), unless already playing, in
+    // which case it carries on at that volume
+    void soundPlay(const std::string& key, float volume = 1.f);
     // Load a sound which can be played to the left or right (see
     // soundPlayPanned()). It must be a 16-bit PCM WAV file.
     void soundLoadPanned(const std::string& key, const std::string& filename);

@@ -62,10 +62,10 @@ void Audio::soundLoad(const std::string& key, const std::string& filename)
     m_sounds[key] = std::move(effect);
 }
 
-void Audio::soundPlay(const std::string& key)
+void Audio::soundPlay(const std::string& key, float volume)
 {
     auto& s = sound(key);
-    s.setVolume(1.f);
+    s.setVolume(std::clamp(volume, 0.f, 1.f));
     if (!s.isPlaying()) {
         s.setLoopCount(1);
         s.play();

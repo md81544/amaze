@@ -1054,13 +1054,26 @@ double GameModel::shield() const
     return m_shield;
 }
 
+namespace {
+
+// The speed an impact counts as for the shield
+double shieldImpactSpeed(const Impact& impact)
+{
+    // Being pushed clear counts as at least a graze
+    return impact.pushed ? std::max(impact.speed, SHIELD_DAMAGE_MIN_SPEED) : impact.speed;
+}
+
+} // namespace
+
+bool GameModel::cushioned(const Impact& impact)
+{
+    return impact.soft && shieldImpactSpeed(impact) < SOFT_WALL_DAMAGE_MIN_SPEED;
+}
+
 void GameModel::shieldImpact(const Impact& impact)
 {
-    double impactSpeed = impact.speed;
-    if (impact.pushed) {
-        impactSpeed = std::max(impactSpeed, SHIELD_DAMAGE_MIN_SPEED);
-    }
-    if (impactSpeed < (impact.soft ? SOFT_WALL_DAMAGE_MIN_SPEED : SHIELD_DAMAGE_MIN_SPEED)) {
+    const double impactSpeed = shieldImpactSpeed(impact);
+    if (impactSpeed < SHIELD_DAMAGE_MIN_SPEED || cushioned(impact)) {
         return;
     }
     double severity = std::min(

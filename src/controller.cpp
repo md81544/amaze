@@ -40,6 +40,10 @@ constexpr std::chrono::milliseconds STALL_LOG_THRESHOLD { 50 };
 constexpr double SCRAPE_RUMBLE_INTENSITY = 0.5;
 constexpr double SCRAPE_RUMBLE_FULL_SPEED = 3.0;
 constexpr uint32_t SCRAPE_RUMBLE_MS = 200;
+// A scrape which a soft wall cushions (so does no damage) is much quieter,
+// and rumbles much less
+constexpr float CUSHIONED_SCRAPE_VOLUME = 0.2f;
+constexpr double CUSHIONED_SCRAPE_RUMBLE_INTENSITY = 0.15;
 // Rumble when a ricochet hits the ship (and it survives)
 constexpr uint32_t RICOCHET_RUMBLE_MS = 300;
 // A short kick when ballast is fired
@@ -579,9 +583,11 @@ void Controller::bounceShip()
     // if it's still playing, so sustained contact doesn't stutter. Each rumble
     // replaces the last, so the rumble lasts as long as the contact, plus
     // SCRAPE_RUMBLE_MS.)
-    m_audio.soundPlay("scrape");
-    double strength = std::clamp(
-        impact.speed / SCRAPE_RUMBLE_FULL_SPEED, SCRAPE_RUMBLE_INTENSITY, 1.0);
+    const bool cushioned = GameModel::cushioned(impact);
+    m_audio.soundPlay("scrape", cushioned ? CUSHIONED_SCRAPE_VOLUME : 1.f);
+    double strength = cushioned
+        ? CUSHIONED_SCRAPE_RUMBLE_INTENSITY
+        : std::clamp(impact.speed / SCRAPE_RUMBLE_FULL_SPEED, SCRAPE_RUMBLE_INTENSITY, 1.0);
     auto intensity = static_cast<uint16_t>(strength * 0xFFFF);
     m_shell.rumble(intensity, intensity, SCRAPE_RUMBLE_MS);
 }

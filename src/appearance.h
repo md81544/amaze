@@ -18,10 +18,7 @@ struct Appearance {
     double thickness; // default
 };
 constexpr Appearance WALL { 255, 0, 0, mgo::levelformat::DEFAULT_WALL_THICKNESS };
-// Drawn "padded": as a wall, with a dark core line along it of this
-// proportion of its thickness (see View::drawShape())
-constexpr Appearance SOFT_WALL { 255, 0, 0, mgo::levelformat::DEFAULT_WALL_THICKNESS };
-constexpr Appearance SOFT_WALL_CORE { 60, 0, 0, 0.45 };
+constexpr Appearance SOFT_WALL { 160, 90, 255, mgo::levelformat::DEFAULT_WALL_THICKNESS };
 constexpr Appearance BREAKABLE { 255, 150, 50, mgo::levelformat::DEFAULT_BREAKABLE_THICKNESS };
 // Slightly lighter than the background grid (see GameModel::initialise())
 constexpr Appearance DECORATION { 0, 90, 0, mgo::levelformat::DEFAULT_DECORATION_THICKNESS };

@@ -316,6 +316,14 @@ TEST_CASE("Soft walls only weaken the shield when hit at 3 m/s or more")
     }
 }
 
+TEST_CASE("Only slow impacts with soft walls alone are cushioned")
+{
+    CHECK(GameModel::cushioned({ 0.09, false, true }));
+    CHECK(GameModel::cushioned({ 0.0, true, true }));
+    CHECK_FALSE(GameModel::cushioned({ 0.1, false, true }));
+    CHECK_FALSE(GameModel::cushioned({ 0.01, false, false }));
+}
+
 namespace {
 
 // Drops the upright ship, tail first, from (0, 60) onto the level's

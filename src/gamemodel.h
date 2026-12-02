@@ -159,6 +159,9 @@ public:
     // Weakens the shield according to the speed of an impact. Being pushed
     // clear of an obstacle counts as at least a graze.
     void shieldImpact(const Impact& impact);
+    // Whether an impact was only with soft walls, and too slow to weaken the
+    // shield
+    static bool cushioned(const Impact& impact);
     void rechargeShield(double amount);
     // e.g. the shield carried over from the previous level
     void setShield(double value);

@@ -128,7 +128,7 @@ TEST_CASE("Each item becomes a shape, with the standard appearance")
 
     const auto softWalls = shapesOf(GameShapeType::SOFT_WALL);
     REQUIRE(softWalls.size() == 1);
-    CHECK(lineKeys(*softWalls[0]) == std::vector<LineKey> { { 100, 100, 150, 100, 255, 0, 0, 255, 2 } });
+    CHECK(lineKeys(*softWalls[0]) == std::vector<LineKey> { { 100, 100, 150, 100, 160, 90, 255, 255, 2 } });
 
     const auto breakables = shapesOf(GameShapeType::BREAKABLE);
     REQUIRE(breakables.size() == 1); // breaks as a whole
