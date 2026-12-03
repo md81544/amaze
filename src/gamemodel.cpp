@@ -925,6 +925,8 @@ void GameModel::ricochetHitsShip(const std::shared_ptr<GameShape>& rock)
     m_shipModel->setShieldLevel(m_shield);
 
     implodeRicochet(*rock);
+    // As when its time to live is up, one which started stationary respawns
+    rock->setRespawnDue(rock->respawns());
     m_ricochetHits.push_back({ RicochetHit::Target::Ship, rockCentre, damage });
 }
 

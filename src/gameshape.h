@@ -121,12 +121,13 @@ public:
     void tickImplosion();
     // A ricochet which starts stationary with a time to live (see
     // LEVEL_FORMAT.md) reappears where it started, stationary again, after
-    // imploding because its time was up. rememberSpawn() records how it
+    // imploding because its time was up or it hit the ship. rememberSpawn() records how it
     // starts (its position and lines), so call it once it's set up.
     void setRespawns(bool value);
     bool respawns() const;
     void rememberSpawn();
-    // Its time to live ran out, so (if it respawns) it's waiting to respawn
+    // Its time to live ran out (or it hit the ship), so (if it respawns) it's
+    // waiting to respawn
     void setRespawnDue(bool value);
     bool respawnDue() const;
     QPointF spawnPosition() const;

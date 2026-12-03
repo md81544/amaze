@@ -527,3 +527,65 @@ TEST_CASE("A moving ricocheting object doesn't respawn once its time to live is 
     CHECK_FALSE(rock->isMaterialising());
     CHECK_FALSE(rock->isVisible());
 }
+
+// Moves the ship from (500, 500) left, a unit a tick, until something hits it
+RicochetHit driveShipLeft(TestLevel& level)
+{
+    auto& ship = level.model().shipModel();
+    for (int tick = 0; tick < 200; ++tick) {
+        ship.setShipX(500 - tick);
+        ship.setShipY(500);
+        level.model().tick();
+        auto hits = level.model().takeRicochetHits();
+        if (!hits.empty()) {
+            REQUIRE(hits.size() == 1);
+            return hits[0];
+        }
+    }
+    FAIL("Nothing hit the ship");
+    return {};
+}
+
+void moveShipAway(TestLevel& level)
+{
+    auto& ship = level.model().shipModel();
+    ship.setShipX(1900);
+    ship.setShipY(1900);
+    ship.setDx(0);
+    ship.setDy(0);
+    ship.setSpin(0);
+}
+
+TEST_CASE("A stationary ricocheting object respawns after the ship hits it")
+{
+    TestLevel level(rockLevel(400, 500, R"("ricochet": { "speed": 0, "timeToLive": 5 })", FAR_WALL));
+    auto rock = level.shape("rock");
+    CHECK(driveShipLeft(level).target == RicochetHit::Target::Ship);
+    REQUIRE(rock->isImploding());
+    moveShipAway(level);
+    while (rock->isImploding()) {
+        level.model().tick();
+    }
+    level.model().tick();
+    CHECK(rock->isMaterialising());
+    CHECK(rock->getPosX() == Approx(400));
+    CHECK(rock->getPosY() == Approx(500));
+    CHECK(speedOf(*rock) == 0);
+}
+
+TEST_CASE("A moving ricocheting object doesn't respawn after hitting the ship")
+{
+    TestLevel level(rockLevel(
+        400, 500, R"("ricochet": { "angle": -90, "speed": 1, "timeToLive": 5 })", FAR_WALL));
+    auto rock = level.shape("rock");
+    level.model().shipModel().setShipX(500);
+    level.model().shipModel().setShipY(500);
+    CHECK(hitShip(level).target == RicochetHit::Target::Ship);
+    REQUIRE(rock->isImploding());
+    moveShipAway(level);
+    for (int tick = 0; tick < 2 * TICKS_PER_SECOND; ++tick) {
+        level.model().tick();
+    }
+    CHECK_FALSE(rock->isMaterialising());
+    CHECK_FALSE(rock->isVisible());
+}

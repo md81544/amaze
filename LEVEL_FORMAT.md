@@ -215,12 +215,12 @@ else, including other special objects.
 A ricochet's time to live only starts running once it's moving, so one which
 starts stationary (with a `speed` of 0) lasts until something sets it moving
 (e.g. gravity, or the ship's capture field), and then for its `timeToLive`.
-When the time of a ricochet which started stationary is up, it implodes, then
-respawns where it started, stationary again, with the sound of an ejection.
+When the time of a ricochet which started stationary is up, or it hits the
+ship, it implodes, then respawns where it started, stationary again, with the sound of an ejection.
 It materialises over a moment, growing and brightening, and can't hit or be
 hit until it's fully formed. It waits to respawn while the ship is in the way.
-(If it implodes for any other reason, e.g. hitting the ship or a breakable,
-it doesn't respawn.)
+(If it implodes for any other reason, e.g. hitting a breakable, it doesn't
+respawn.)
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
