@@ -295,6 +295,11 @@ bool GameShape::ageOneTick()
     if (!m_ticksToLive.has_value()) {
         return false;
     }
+    // It doesn't implode while the capture field is reeling it in; if the
+    // field lets go of it, it carries on with whatever time it had left
+    if (m_caught) {
+        return false;
+    }
     if (!m_hasMoved) {
         if (m_velocity.isNull()) {
             return false;

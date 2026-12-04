@@ -46,8 +46,11 @@ constexpr double RICOCHET_DAMAGE_MAX = 1.0;
 // knocks the ship: 0 would be like hitting a wall at the same speed
 constexpr double RICOCHET_INVERSE_MASS = 2.0;
 // A ricochet moving slower than this (in units per tick) bounces off
-// breakables as if they were walls, rather than breaking them
-constexpr double RICOCHET_BREAK_MIN_SPEED = 0.4;
+// breakables as if they were walls, rather than breaking them. It's the speed
+// ballast is fired at, so the ship's ballast breaks them, but an ejector's
+// ricochets only do if they're as fast. (Allowing for rounding, so ballast
+// fired at exactly FIRE_SPEED breaks them.)
+constexpr double RICOCHET_BREAK_MIN_SPEED = FIRE_SPEED - 1e-6;
 
 // Ricochets ejected by ejectors (see eject()) are rocks with this many
 // corners, each this far from the centre, give or take this proportion

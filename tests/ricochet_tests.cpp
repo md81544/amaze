@@ -5,6 +5,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -16,6 +17,7 @@
 
 using Catch::Approx;
 using marengo::amaze::ArenaSound;
+using marengo::amaze::FIRE_SPEED;
 using marengo::amaze::GameModel;
 using marengo::amaze::GameShape;
 using marengo::amaze::GameState;
@@ -281,12 +283,14 @@ TEST_CASE("A ricocheting object breaks a breakable, and implodes")
 
 TEST_CASE("A slow ricocheting object bounces off a breakable without breaking it")
 {
+    // Anything slower than ballast is fired counts as slow
+    const double speed = GENERATE(0.3, FIRE_SPEED - 0.1);
     TestLevel level(std::format(
         R"({{ "formatVersion": 2, "ship": {{ "x": 1900, "y": 1900 }},
           "breakables": [ {{ "lines": [ {{ "points": [[300, 400], [300, 600]] }} ] }} ],
           "specialObjects": [ {{
             "lines": [ {{ "points": [[195, 495], [205, 495], [205, 505], [195, 505]], "closed": true }} ],
-            "ricochet": {{ "angle": -90, "speed": 0.3 }}, "name": "rock" }} ] }})"));
+            "ricochet": {{ "angle": -90, "speed": {} }}, "name": "rock" }} ] }})", speed));
     auto rock = level.shape("rock");
     auto breakable = level.shape("breakable_0");
     REQUIRE(breakable);
@@ -298,7 +302,7 @@ TEST_CASE("A slow ricocheting object bounces off a breakable without breaking it
     CHECK(rock->IsActive());
     CHECK(rock->getPosX() < 300);
     CHECK(rock->getVelocity().x() < 0);
-    CHECK(speedOf(*rock) == Approx(0.3));
+    CHECK(speedOf(*rock) == Approx(speed));
     CHECK(level.model().takeRicochetHits().empty());
 }
 

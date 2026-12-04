@@ -207,10 +207,16 @@ the same way as the ship, so it can change its speed as well as its
 direction. Its `spin` (if any) doesn't affect how it bounces.
 
 If it hits a breakable, it breaks it and implodes, unless it's going slower
-than 0.4 units per tick, when it bounces off it as off a wall. If it hits the
+than 2 units per tick (the speed the ship fires ballast at), when it bounces
+off it as off a wall. If it hits the
 ship, it damages and knocks the ship, more so the faster it's going, and
 implodes. It also implodes when its time to live is up. It passes through everything
 else, including other special objects.
+
+Its time to live stands still while the ship's capture field has hold of it,
+so it doesn't implode while being reeled in. If the field lets go of it (e.g.
+it's going too fast, and is only deflected), it carries on with whatever time
+it had left.
 
 A ricochet's time to live only starts running once it's moving, so one which
 starts stationary (with a `speed` of 0) lasts until something sets it moving
@@ -237,7 +243,9 @@ direction given at `speed`, and behaves as any other ricochet (see
 [Ricochet](#ricochet)), lasting `timeToLive` seconds. Ricochets an ejector
 has just ejected can't hit it, but any other ricochet which hits it destroys
 it. The direction is relative to the object, so if it spins, the direction
-turns with it. If a wall is in the way, that ricochet isn't ejected.
+turns with it. If a wall is in the way, that ricochet isn't ejected. Its
+ricochets only break breakables if they're ejected at a `speed` of at least 2
+(see [Ricochet](#ricochet)).
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|

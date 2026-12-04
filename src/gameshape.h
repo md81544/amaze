@@ -76,8 +76,9 @@ public:
     QPointF getVelocity() const;
     void setVelocity(QPointF velocity);
     // Counts down its time to live, if it has one, once it has started moving
-    // (a stationary one doesn't age until something sets it moving); returns
-    // true once it's expired
+    // (a stationary one doesn't age until something sets it moving), except
+    // while the capture field has hold of it (see setCaught()); returns true
+    // once it's expired
     bool ageOneTick();
     // So that it lasts for ever (e.g. once the ship has captured it)
     void clearTimeToLive();

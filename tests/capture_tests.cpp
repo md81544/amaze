@@ -643,3 +643,51 @@ TEST_CASE("The capture field switches off when the ballast fills up")
     CHECK(model.ballastFull());
     CHECK_FALSE(model.captureActive());
 }
+
+namespace {
+
+// The ship at (500, 500), pointing up, and a 10 x 10 rock just inside the
+// capture field's reach, coming straight down at its nose, with a tenth of a
+// second to live: not long enough to reach the ship
+std::string shortLivedRockLevel()
+{
+    return R"({ "formatVersion": 2, "ship": { "x": 500, "y": 500 },
+      "specialObjects": [ {
+        "lines": [ { "points": [[495, 440], [505, 440], [505, 450], [495, 450]], "closed": true } ],
+        "ricochet": { "angle": 180, "speed": 1, "timeToLive": 0.1 }, "name": "rock" } ] })";
+}
+
+} // namespace
+
+TEST_CASE("A ricochet's time to live stands still while the capture field has hold of it")
+{
+    SECTION("Without the field, its time runs out before it reaches the ship")
+    {
+        TestLevel test(shortLivedRockLevel());
+        test.ticks(TICKS_PER_SECOND / 10);
+        CHECK(test.shape("rock")->isImploding());
+    }
+    SECTION("With it, it's captured")
+    {
+        TestLevel test(shortLivedRockLevel());
+        captureRock(test);
+        CHECK(test.model().shield() == 1);
+    }
+    SECTION("If the field lets go of it, its time runs out as normal")
+    {
+        TestLevel test(shortLivedRockLevel());
+        auto rock = test.shape("rock");
+        test.model().setCaptureHeld(true);
+        test.ticks(TICKS_PER_SECOND / 10);
+        REQUIRE(rock->isCaught());
+        CHECK(rock->IsActive());
+        test.model().setCaptureHeld(false);
+        // (Knocked out of the field's reach, e.g. by something else)
+        rock->setPos(500, 500 - CAPTURE_FAR - 50);
+        test.ticks(1);
+        REQUIRE_FALSE(rock->isCaught());
+        CHECK(rock->IsActive());
+        test.ticks(TICKS_PER_SECOND / 10);
+        CHECK(rock->isImploding());
+    }
+}
