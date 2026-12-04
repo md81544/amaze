@@ -3,17 +3,20 @@
 #include "controls.h"
 #include "controller.h"
 #include "exceptions.h"
+#include "gamemodel.h" // TICKS_PER_SECOND
 #include "gameshell.h"
 #include "levelfilelister.h"
 #include "levelprogress.h"
 #include "log.h"
 #include "programoptions.h"
 #include "settings.h"
+#include "trace.h"
 #include "view.h"
 
 #include <QApplication>
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <format>
 #include <iostream>
@@ -28,6 +31,53 @@ constexpr bool ALL_LEVELS_COMPLETED = true;
 #else
 constexpr bool ALL_LEVELS_COMPLETED = false;
 #endif
+
+// How long "amaze --trace" runs the level for, by default and at most, and
+// its random seed by default
+constexpr double DEFAULT_TRACE_SECONDS = 60.0;
+constexpr double MAX_TRACE_SECONDS = 600.0;
+constexpr unsigned int DEFAULT_TRACE_SEED = 1;
+
+// Runs "amaze --trace" (see trace.h), returning the exit code
+int traceCommand(const marengo::amaze::ProgramOptions& options, const std::string& dataDir)
+{
+    using namespace marengo::amaze;
+    const std::string levelFile = options.getCmdOption("--trace");
+    if (levelFile.empty()) {
+        std::cerr << "--trace needs a level file" << std::endl;
+        return 2;
+    }
+    double seconds = DEFAULT_TRACE_SECONDS;
+    unsigned int seed = DEFAULT_TRACE_SEED;
+    try {
+        if (options.cmdOptionExists("--seconds")) {
+            seconds = std::stod(options.getCmdOption("--seconds"));
+        }
+        if (options.cmdOptionExists("--seed")) {
+            seed = static_cast<unsigned int>(std::stoul(options.getCmdOption("--seed")));
+        }
+    } catch (const std::exception&) {
+        std::cerr << "--seconds and --seed need numbers" << std::endl;
+        return 2;
+    }
+    if (!(seconds > 0.0 && seconds <= MAX_TRACE_SECONDS)) {
+        std::cerr << std::format("--seconds must be more than 0, up to {}", MAX_TRACE_SECONDS)
+                  << std::endl;
+        return 2;
+    }
+    const int ticks = static_cast<int>(std::lround(seconds * TICKS_PER_SECOND));
+    // Only the trace goes to stdout, so errors (e.g. in the level) go to stderr
+    std::string json;
+    try {
+        json = traceToJson(traceLevel(levelFile, dataDir, ticks, seed));
+    } catch (const std::exception& e) {
+        mgo::Log::error(e.what());
+        std::cerr << e.what() << std::endl;
+        return 1;
+    }
+    std::cout << json << std::endl;
+    return 0;
+}
 
 } // namespace
 
@@ -85,18 +135,25 @@ int main(int argc, char* argv[])
         logDir = std::string(home) + "/Library/Logs/amaze";
         std::filesystem::create_directories(logDir);
 #endif
-        mgo::ConfigReader config(std::format("{}/amaze.cfg", configDir));
-        mgo::Log::init(std::format("{}/amaze.log", logDir));
-        mgo::Log::info("Starting amaze");
-
         ProgramOptions programOptions(argc, argv);
         if (programOptions.cmdOptionExists("-h") || programOptions.cmdOptionExists("--help")) {
             std::cout
                 << "Usage: amaze [-h|--help] [-f|--fullscreen] [-w|--windowed] [--file <level "
-                   "FILE>] [-l <level number>]"
+                   "FILE>] [-l <level number>]\n"
+                   "       amaze --trace <level FILE> [--seconds <n>] [--seed <n>]\n"
+                   "           writes where the level's ricochets go, as JSON (see README.md)"
                 << std::endl;
             return 0;
         }
+
+        // Tracing has its own log, so it can run while the game does
+        const bool tracing = programOptions.cmdOptionExists("--trace");
+        mgo::Log::init(std::format("{}/{}", logDir, tracing ? "amaze_trace.log" : "amaze.log"));
+        if (tracing) {
+            return traceCommand(programOptions, dataDir);
+        }
+        mgo::ConfigReader config(std::format("{}/amaze.cfg", configDir));
+        mgo::Log::info("Starting amaze");
 
         QApplication app(argc, argv);
         // These determine where settings are saved

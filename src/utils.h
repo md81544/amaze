@@ -9,14 +9,17 @@ namespace utils {
 
 double sine(double degrees);
 double cosine(double degrees);
+// The generator behind rnd(), randomly seeded unless seedRandom() is called,
+// e.g. so a trace (see trace.h) comes out the same each time
+std::mt19937& randomGenerator();
+void seedRandom(unsigned int seed);
 uint8_t rnd(uint8_t max); // return random integer from range [0-max)
 template <typename T> T rnd(T max)
 {
     if (max <= T(0)) {
         return T(0);
     }
-    static std::random_device rd;
-    static std::mt19937 gen(rd());
+    std::mt19937& gen = randomGenerator();
     if constexpr (std::is_floating_point_v<T>) {
         std::uniform_real_distribution<T> distrib(T(0), max);
         return distrib(gen);

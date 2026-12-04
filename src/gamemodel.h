@@ -90,6 +90,8 @@ struct RicochetHit {
     Target target;
     QPointF position; // the ricochet's
     double damage { 0.0 }; // to the ship's shield
+    const GameShape* ricochet { nullptr };
+    const GameShape* struck { nullptr }; // the breakable or ejector
 };
 
 // Something in the arena making a noise, which sounds quieter the further it

@@ -36,6 +36,7 @@ add_executable(${APP_NAME}
     src/shape.cpp
     src/shipmodel.cpp
     src/stereopan.cpp
+    src/trace.cpp
     src/utils.cpp
     src/view.cpp
 )
@@ -163,6 +164,7 @@ if(Catch2_FOUND)
         tests/ejector_tests.cpp
         tests/levelprogress_tests.cpp
         tests/stereopan_tests.cpp
+        tests/trace_tests.cpp
         src/gamemodel.cpp
         src/gameshape.cpp
         src/levelfile.cpp
@@ -173,6 +175,7 @@ if(Catch2_FOUND)
         src/shape.cpp
         src/shipmodel.cpp
         src/stereopan.cpp
+        src/trace.cpp
         src/utils.cpp
     )
     target_include_directories(${APP_NAME}_tests PRIVATE src)

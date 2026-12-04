@@ -19,15 +19,24 @@ double sine(double degrees)
     return std::sin(degrees * (std::numbers::pi / 180.0));
 }
 
+std::mt19937& randomGenerator()
+{
+    static std::mt19937 gen { std::random_device {}() };
+    return gen;
+}
+
+void seedRandom(unsigned int seed)
+{
+    randomGenerator().seed(seed);
+}
+
 uint8_t rnd(uint8_t max)
 {
     if (max < 2) {
         return 0;
     }
-    static std::random_device rd;
-    static std::mt19937 gen(rd());
     std::uniform_int_distribution<> distrib(0, max - 1);
-    return distrib(gen);
+    return distrib(randomGenerator());
 }
 
 } // namespace helperfunctions

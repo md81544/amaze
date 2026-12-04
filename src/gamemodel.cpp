@@ -641,7 +641,11 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
             obj->setIsActive(false);
             implodeRicochet(*rock);
             m_ricochetHits.push_back(
-                { RicochetHit::Target::Breakable, { rock->getPosX(), rock->getPosY() } });
+                { RicochetHit::Target::Breakable,
+                  { rock->getPosX(), rock->getPosY() },
+                  0.0,
+                  rock.get(),
+                  obj.get() });
             return true;
         }
     }
@@ -659,7 +663,11 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
             obj->implode();
             implodeRicochet(*rock);
             m_ricochetHits.push_back(
-                { RicochetHit::Target::Ejector, { obj->getPosX(), obj->getPosY() } });
+                { RicochetHit::Target::Ejector,
+                  { obj->getPosX(), obj->getPosY() },
+                  0.0,
+                  rock.get(),
+                  obj.get() });
             return true;
         }
     }
@@ -693,7 +701,8 @@ bool GameModel::ricochetHit(const std::shared_ptr<GameShape>& rock)
             // when it's fired
             rock->setLeavingEjector(nullptr);
             m_ballast.push_back(rock);
-            m_ricochetHits.push_back({ RicochetHit::Target::Captured, position });
+            m_ricochetHits.push_back(
+                { RicochetHit::Target::Captured, position, 0.0, rock.get() });
             if (ballastFull()) {
                 m_captureOn = false;
             }
@@ -927,7 +936,7 @@ void GameModel::ricochetHitsShip(const std::shared_ptr<GameShape>& rock)
     implodeRicochet(*rock);
     // As when its time to live is up, one which started stationary respawns
     rock->setRespawnDue(rock->respawns());
-    m_ricochetHits.push_back({ RicochetHit::Target::Ship, rockCentre, damage });
+    m_ricochetHits.push_back({ RicochetHit::Target::Ship, rockCentre, damage, rock.get() });
 }
 
 void GameModel::implodeRicochet(GameShape& rock)
