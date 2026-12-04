@@ -208,7 +208,8 @@ direction. Its `spin` (if any) doesn't affect how it bounces.
 
 If it hits a breakable, it breaks it and implodes, unless it's going slower
 than 2 units per tick (the speed the ship fires ballast at), when it bounces
-off it as off a wall. If it hits the
+off it as off a wall. While the ship's capture field has hold of it, though,
+it breaks breakables whatever its speed. If it hits the
 ship, it damages and knocks the ship, more so the faster it's going, and
 implodes. It also implodes when its time to live is up. It passes through everything
 else, including other special objects.

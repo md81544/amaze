@@ -691,3 +691,27 @@ TEST_CASE("A ricochet's time to live stands still while the capture field has ho
         CHECK(rock->isImploding());
     }
 }
+
+TEST_CASE("A slow ricochet the capture field has hold of breaks a breakable in its way")
+{
+    // Coming slowly down at the ship's nose, with a breakable in between
+    const std::string breakable = R"({ "lines": [ { "points": [[400, 465], [600, 465]] } ] })";
+    SECTION("Without the field, it bounces off it")
+    {
+        TestLevel test(level(0, 500, 445, 180, 0.5, "", breakable));
+        test.ticks(2 * TICKS_PER_SECOND);
+        CHECK(test.shape("breakable_0")->IsActive());
+        CHECK(test.shape("rock")->IsActive());
+        CHECK(test.shape("rock")->getVelocity().y() < 0);
+    }
+    SECTION("With it, it breaks it")
+    {
+        TestLevel test(level(0, 500, 445, 180, 0.5, "", breakable));
+        test.model().setCaptureHeld(true);
+        const auto hit = runUntilHit(test);
+        REQUIRE(hit.has_value());
+        CHECK(hit->target == RicochetHit::Target::Breakable);
+        CHECK_FALSE(test.shape("breakable_0")->IsActive());
+        CHECK_FALSE(test.shape("rock")->IsActive());
+    }
+}

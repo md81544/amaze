@@ -14,9 +14,6 @@
     { "lines": [{ "points": [[650, 900], [750, 800]] }] },
     { "lines": [{ "points": [[850, 650], [850, 550]] }] }
   ],
-  "decorations": [
-    { "points": [[861, 550], [861, 650]] }
-  ],
   "specialObjects": [
     {
       "lines": [
@@ -29,7 +26,8 @@
       "lines": [
         { "points": [[1225, 606], [1225, 594], [1243, 594], [1243, 588], [1249, 588], [1249, 612], [1243, 612], [1243, 606]], "closed": true }
       ],
-      "ejector": { "angle": 90, "speed": 1.5, "period": 2, "timeToLive": 1.92 }
+      "ejector": { "angle": 39, "speed": 1.95, "period": 2, "timeToLive": 4 },
+      "spin": 2
     }
   ]
 }

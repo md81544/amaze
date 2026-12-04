@@ -161,11 +161,12 @@ bool isWall(const GameShape& shape, bool breakablesAreWalls)
         || (breakablesAreWalls && type == GameShapeType::BREAKABLE);
 }
 
-// Whether a ricochet is going fast enough to break breakables
+// Whether a ricochet breaks breakables: if it's going fast enough, or the
+// capture field has hold of it, whatever its speed
 bool breaksBreakables(const GameShape& rock)
 {
     const QPointF velocity = rock.getVelocity();
-    return std::hypot(velocity.x(), velocity.y()) >= RICOCHET_BREAK_MIN_SPEED;
+    return rock.isCaught() || std::hypot(velocity.x(), velocity.y()) >= RICOCHET_BREAK_MIN_SPEED;
 }
 
 // The pull (as a change in the ship's velocity per tick) of a shape's gravity
