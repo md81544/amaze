@@ -43,14 +43,24 @@ namespace {
 // pipe, as when level_designer runs --trace).
 void useParentConsole()
 {
-    if (!AttachConsole(ATTACH_PARENT_PROCESS)) {
+    // Checked before attaching, as attaching makes any standard handle that
+    // isn't redirected the console's
+    auto redirected = [](DWORD stdHandle) {
+        const DWORD type = GetFileType(GetStdHandle(stdHandle));
+        return type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE;
+    };
+    const bool outRedirected = redirected(STD_OUTPUT_HANDLE);
+    const bool errRedirected = redirected(STD_ERROR_HANDLE);
+    if ((outRedirected && errRedirected) || !AttachConsole(ATTACH_PARENT_PROCESS)) {
         return;
     }
+    // The C runtime found no console at startup, so connect its streams
+    // (which std::cout and std::cerr write through) to the console now
     FILE* stream;
-    if (GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) == FILE_TYPE_UNKNOWN) {
+    if (!outRedirected) {
         freopen_s(&stream, "CONOUT$", "w", stdout);
     }
-    if (GetFileType(GetStdHandle(STD_ERROR_HANDLE)) == FILE_TYPE_UNKNOWN) {
+    if (!errRedirected) {
         freopen_s(&stream, "CONOUT$", "w", stderr);
     }
 }
