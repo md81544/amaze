@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
@@ -127,15 +127,29 @@ if(APPLE)
     endif()
 endif()
 
-set(AMAZE_COMPILE_OPTIONS
-    -Wall
-    -Wextra
-    -Werror
-    -Wpedantic
-    -ffast-math
-    $<$<CONFIG:Debug>:-g -O0>
-    $<$<CONFIG:Release>:-O3>
-)
+if(MSVC)
+    # /utf-8: the sources are UTF-8 (e.g. the degree sign in view.cpp), which
+    # MSVC otherwise reads in the system code page. Debug and optimisation
+    # flags are CMake's defaults for each configuration.
+    set(AMAZE_COMPILE_OPTIONS
+        /W4
+        /WX
+        /permissive-
+        /utf-8
+        /Zc:__cplusplus
+        /fp:fast
+    )
+else()
+    set(AMAZE_COMPILE_OPTIONS
+        -Wall
+        -Wextra
+        -Werror
+        -Wpedantic
+        -ffast-math
+        $<$<CONFIG:Debug>:-g -O0>
+        $<$<CONFIG:Release>:-O3>
+    )
+endif()
 target_compile_options(${APP_NAME} PRIVATE ${AMAZE_COMPILE_OPTIONS})
 # Debug builds treat every level as completed, so any level can be played
 # without working through the ones before it (see LevelProgress)
@@ -146,6 +160,37 @@ target_link_libraries(${APP_NAME} PRIVATE
     Qt6::Multimedia
     SDL3::SDL3
 )
+
+# ---------------------------------------------------------------------------
+# Windows: put what the game needs to run next to amaze.exe (it looks for
+# amaze.cfg and data/ beside itself)
+# ---------------------------------------------------------------------------
+if(WIN32)
+    file(GLOB_RECURSE WINDOWS_DATA CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/data/*)
+    set_property(TARGET ${APP_NAME} APPEND PROPERTY
+        LINK_DEPENDS ${WINDOWS_DATA} ${CMAKE_SOURCE_DIR}/amaze.cfg)
+    add_custom_command(TARGET ${APP_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_SOURCE_DIR}/amaze.cfg $<TARGET_FILE_DIR:${APP_NAME}>/amaze.cfg
+        # Start afresh, so files removed from data don't linger
+        COMMAND ${CMAKE_COMMAND} -E rm -rf $<TARGET_FILE_DIR:${APP_NAME}>/data
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE_DIR:${APP_NAME}>/data
+        COMMENT "Copying resources next to the executable"
+    )
+
+    # The DLLs it links to (Qt, SDL3), then windeployqt for the Qt plugins
+    # those need at run time (platform, style, multimedia backend)
+    find_program(WINDEPLOYQT windeployqt REQUIRED
+        HINTS "${Qt6_DIR}/../../../bin")
+    add_custom_command(TARGET ${APP_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            $<TARGET_RUNTIME_DLLS:${APP_NAME}> $<TARGET_FILE_DIR:${APP_NAME}>
+        COMMAND ${WINDEPLOYQT} --no-translations $<TARGET_FILE:${APP_NAME}>
+        COMMAND_EXPAND_LISTS
+        COMMENT "Deploying DLLs"
+    )
+endif()
 
 # ---------------------------------------------------------------------------
 # Unit tests (built if Catch2 is available; run with "make test")
@@ -184,25 +229,39 @@ if(Catch2_FOUND)
     target_compile_options(${APP_NAME}_tests PRIVATE ${AMAZE_COMPILE_OPTIONS})
     # This file (shared with level_designer) uses brief initialisers, relying
     # on fields' defaults
-    set_source_files_properties(tests/levelformat_tests.cpp PROPERTIES
-        COMPILE_OPTIONS -Wno-missing-field-initializers)
+    if(NOT MSVC)
+        set_source_files_properties(tests/levelformat_tests.cpp PROPERTIES
+            COMPILE_OPTIONS -Wno-missing-field-initializers)
+    endif()
     target_link_libraries(${APP_NAME}_tests PRIVATE Catch2::Catch2WithMain Qt6::Gui)
+    if(WIN32)
+        # The DLLs the tests link to (Qt, and Catch2 if it's a DLL)
+        add_custom_command(TARGET ${APP_NAME}_tests POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_RUNTIME_DLLS:${APP_NAME}_tests> $<TARGET_FILE_DIR:${APP_NAME}_tests>
+            COMMAND_EXPAND_LISTS
+        )
+    endif()
 else()
     message(STATUS "Catch2 not found: unit tests won't be built")
 endif()
 
-# Symlink to the app bundle (macOS) or binary (other platforms)
-add_custom_command(
-    TARGET ${APP_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E create_symlink
-        $<IF:$<BOOL:${APPLE}>,$<TARGET_BUNDLE_DIR:${APP_NAME}>,$<TARGET_FILE:${APP_NAME}>>
-        ${CMAKE_SOURCE_DIR}/$<IF:$<BOOL:${APPLE}>,$<TARGET_BUNDLE_DIR_NAME:${APP_NAME}>,$<TARGET_FILE_NAME:${APP_NAME}>>
-    COMMENT "Updating symlink in source dir"
-)
-add_custom_command(
-    TARGET ${APP_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E create_symlink
-        ${CMAKE_BINARY_DIR}/compile_commands.json
-        ${CMAKE_SOURCE_DIR}/compile_commands.json
-    COMMENT "Updating symlink: compile_commands.json"
-)
+# Symlink to the app bundle (macOS) or binary (other platforms). Not on
+# Windows, where making symlinks needs Developer Mode or admin rights; there,
+# run the game from its build directory, where its DLLs are.
+if(NOT WIN32)
+    add_custom_command(
+        TARGET ${APP_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E create_symlink
+            $<IF:$<BOOL:${APPLE}>,$<TARGET_BUNDLE_DIR:${APP_NAME}>,$<TARGET_FILE:${APP_NAME}>>
+            ${CMAKE_SOURCE_DIR}/$<IF:$<BOOL:${APPLE}>,$<TARGET_BUNDLE_DIR_NAME:${APP_NAME}>,$<TARGET_FILE_NAME:${APP_NAME}>>
+        COMMENT "Updating symlink in source dir"
+    )
+    add_custom_command(
+        TARGET ${APP_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E create_symlink
+            ${CMAKE_BINARY_DIR}/compile_commands.json
+            ${CMAKE_SOURCE_DIR}/compile_commands.json
+        COMMENT "Updating symlink: compile_commands.json"
+    )
+endif()

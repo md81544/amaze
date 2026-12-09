@@ -23,6 +23,14 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
 namespace {
 
 // Debug builds treat every level as completed (see CMakeLists.txt)
@@ -106,7 +114,20 @@ int main(int argc, char* argv[])
 
     try {
 
+#ifdef _WIN32
+        // argv[0] may have no directory (e.g. when run as "amaze"), so ask
+        // Windows where the executable is
+        std::wstring exePath(MAX_PATH, L'\0');
+        DWORD length;
+        while ((length = GetModuleFileNameW(nullptr, exePath.data(), static_cast<DWORD>(exePath.size())))
+               == exePath.size()) {
+            exePath.resize(exePath.size() * 2);
+        }
+        exePath.resize(length);
+        std::filesystem::path exe(exePath);
+#else
         std::filesystem::path exe(argv[0]);
+#endif
         std::filesystem::path cwd = exe.remove_filename();
         cwd = std::filesystem::canonical(cwd);
 

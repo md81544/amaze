@@ -8,6 +8,17 @@ See also the separate repo "level_designer" which enables levels to be designed 
 
 ![Screen shot](https://www.martyndavis.com/wp-content/uploads/2024/07/amaze.png "")
 
+## Building on Windows
+
+You'll need Visual Studio 2022 (17.3 or later) with the C++ workload, Ninja, CMake, GNU make (e.g. from MSYS2 or Git for Windows), Qt 6.5+ for MSVC (with Multimedia) and the SDL3 development package for MSVC. From a Visual Studio x64 Developer prompt:
+
+```
+make CMAKE_FLAGS="-DCMAKE_PREFIX_PATH=C:/Qt/6.8.0/msvc2022_64;C:/SDL3"
+build/Debug/amaze.exe
+```
+
+The CMAKE_FLAGS are only needed the first time, when the build directory is set up. The build puts amaze.cfg, data/ and the DLLs the game needs next to amaze.exe.
+
 ## Tracing a level
 
 `amaze --trace <level file> [--seconds <n>] [--seed <n>]` runs a level's simulation without showing it, for 60 seconds unless `--seconds` says otherwise (up to 600), and writes where its ricochets go to stdout as JSON. level_designer uses this to show a level's ricochets' paths. Errors go to stderr, with a non-zero exit code.
