@@ -30,6 +30,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <QtGui/private/qguiapplication_p.h> // QWindowsApplication
+
 #include <cstdio>
 #endif
 
@@ -214,6 +216,17 @@ int main(int argc, char* argv[])
         mgo::Log::info("Starting amaze");
 
         QApplication app(argc, argv);
+#ifdef _WIN32
+        // Windows gives a fullscreen OpenGL window the screen to itself,
+        // bypassing the desktop compositor, so whenever another of our windows
+        // (the menu) appears over it the screen blanks while Windows switches
+        // back, which can stall the music. A border (off the screen) stops
+        // that; see "Fullscreen OpenGL Based Windows" in Qt's Windows docs
+        using QNativeInterface::Private::QWindowsApplication;
+        if (auto* windowsApp = qGuiApp->nativeInterface<QWindowsApplication>()) {
+            windowsApp->setHasBorderInFullScreenDefault(true);
+        }
+#endif
         // These determine where settings are saved
         QCoreApplication::setOrganizationName("marengo");
         QCoreApplication::setApplicationName("amaze");
