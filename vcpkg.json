@@ -1,0 +1,9 @@
+{
+  "$comment": "Dependencies for Windows builds, linked statically (macOS and Linux use the system's or Homebrew's). The baseline pins every version; to update, set it to a newer vcpkg commit",
+  "name": "amaze",
+  "dependencies": [
+    "catch2",
+    "sdl3"
+  ],
+  "builtin-baseline": "a2f9862da6d88040a8537fb9b8cb24deaa9a196b"
+}

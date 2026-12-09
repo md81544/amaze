@@ -15,13 +15,33 @@ MAKEFLAGS += --no-print-directory
 
 CMAKE       := cmake
 CMAKE_FLAGS :=
-# On Windows, build with Ninja, so "make" must be run from a Visual Studio
-# Developer prompt (which puts MSVC and Ninja on the PATH); pass Qt's and SDL3's
-# locations with e.g. CMAKE_FLAGS='-DCMAKE_PREFIX_PATH=C:/Qt/6.8.0/msvc2022_64;C:/SDL3'
+
+# ---------------------------------------------------------------------------
+# Platform detection
+# Directories are made and removed with `cmake -E`, not mkdir/rm, since on
+# Windows make may run commands with cmd.exe rather than a POSIX shell.
+# ---------------------------------------------------------------------------
 ifeq ($(OS),Windows_NT)
-  GENERATOR := -G Ninja
+	# Run make from a Visual Studio x64 Developer prompt, which puts MSVC and
+	# Ninja on the PATH
+	GENERATOR := -G Ninja
+	JOBS      := $(NUMBER_OF_PROCESSORS)
+
+	# Qt's CMake config is under the kit's folder, not the version's.
+	# Override with `make QT_DIR=...`
+	QT_DIR ?= C:/Qt/6.10.2/msvc2022_64
+	CMAKE_FLAGS += -DCMAKE_PREFIX_PATH="$(QT_DIR)"
+
+	# SDL3 and Catch2 come from vcpkg (see vcpkg.json), linked statically
+	# with the DLL C runtime, as Qt uses, so there's no SDL3 DLL. Override
+	# with `make VCPKG_DIR=...` (not VCPKG_ROOT, which a Developer prompt sets
+	# to Visual Studio's own vcpkg)
+	VCPKG_DIR ?= $(subst \,/,$(USERPROFILE))/src/vcpkg
+	CMAKE_FLAGS += -DCMAKE_TOOLCHAIN_FILE="$(VCPKG_DIR)/scripts/buildsystems/vcpkg.cmake"
+	CMAKE_FLAGS += -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+else
+	JOBS := $(shell nproc 2>/dev/null || sysctl -n hw.logicalcpu 2>/dev/null || echo 4)
 endif
-JOBS        := $(shell nproc 2>/dev/null || sysctl -n hw.logicalcpu 2>/dev/null || echo 4)
 
 .PHONY: all debug release test clean
 
@@ -37,7 +57,7 @@ debug: $(BUILD_DIR_DEBUG)/CMakeCache.txt
 	$(CMAKE) --build $(BUILD_DIR_DEBUG) --parallel $(JOBS)
 
 $(BUILD_DIR_DEBUG)/CMakeCache.txt:
-	@mkdir -p $(BUILD_DIR_DEBUG)
+	@$(CMAKE) -E make_directory $(BUILD_DIR_DEBUG)
 	$(CMAKE) $(GENERATOR) -S . -B $(BUILD_DIR_DEBUG) -DCMAKE_EXPORT_COMPILE_COMMANDS=1 -DCMAKE_BUILD_TYPE=Debug $(CMAKE_FLAGS)
 
 # ---------------------------------------------------------------------------
@@ -47,7 +67,7 @@ release: $(BUILD_DIR_RELEASE)/CMakeCache.txt
 	$(CMAKE) --build $(BUILD_DIR_RELEASE) --parallel $(JOBS)
 
 $(BUILD_DIR_RELEASE)/CMakeCache.txt:
-	@mkdir -p $(BUILD_DIR_RELEASE)
+	@$(CMAKE) -E make_directory $(BUILD_DIR_RELEASE)
 	$(CMAKE) $(GENERATOR) -S . -B $(BUILD_DIR_RELEASE) -DCMAKE_EXPORT_COMPILE_COMMANDS=1 -DCMAKE_BUILD_TYPE=Release $(CMAKE_FLAGS)
 
 # ---------------------------------------------------------------------------
@@ -61,7 +81,7 @@ test: $(BUILD_DIR_DEBUG)/CMakeCache.txt
 # Clean
 # ---------------------------------------------------------------------------
 clean:
-	@rm -rf build $(APP_NAME)
+	@$(CMAKE) -E rm -rf build $(APP_NAME)
 	@echo "-> build directories removed"
 
 

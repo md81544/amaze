@@ -10,14 +10,14 @@ See also the separate repo "level_designer" which enables levels to be designed 
 
 ## Building on Windows
 
-You'll need Visual Studio 2022 (17.3 or later) with the C++ workload, Ninja, CMake, GNU make (e.g. from MSYS2 or Git for Windows), Qt 6.5+ for MSVC (with Multimedia) and the SDL3 development package for MSVC. From a Visual Studio x64 Developer prompt:
+You'll need Visual Studio 2022 (17.3 or later) with the C++ workload, CMake, Ninja and GNU make. You'll also need Qt 6.5+ for MSVC with Multimedia (by default in `C:\Qt\6.10.2\msvc2022_64`), and vcpkg (by default in `%USERPROFILE%\src\vcpkg`), which builds SDL3 and Catch2 from vcpkg.json the first time. From a Visual Studio x64 Developer prompt:
 
 ```
-make CMAKE_FLAGS="-DCMAKE_PREFIX_PATH=C:/Qt/6.8.0/msvc2022_64;C:/SDL3"
-build/Debug/amaze.exe
+make
+build\Debug\amaze.exe
 ```
 
-The CMAKE_FLAGS are only needed the first time, when the build directory is set up. The build puts amaze.cfg, data/ and the DLLs the game needs next to amaze.exe.
+Use `make QT_DIR=... VCPKG_DIR=...` if they're elsewhere; they're only needed the first time, when the build directory is set up. The build puts amaze.cfg, data/ and the DLLs the game needs next to amaze.exe.
 
 ## Tracing a level
 
