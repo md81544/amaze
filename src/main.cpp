@@ -188,8 +188,8 @@ int main(int argc, char* argv[])
 
         // The window's dimensions' proportions should mirror the physical screen's dimensions so
         // everything is in proportion if we go fullscreen
-        int width = config.readLong("WindowWidth", 800);
-        int height = config.readLong("WindowHeight", 500);
+        int width = static_cast<int>(config.readLong("WindowWidth", 800));
+        int height = static_cast<int>(config.readLong("WindowHeight", 500));
         bool useFullScreen = settings.fullScreen().value_or(config.readBool("FullScreen", false));
         if (programOptions.cmdOptionExists("-f")
             || programOptions.cmdOptionExists("--fullscreen")) {

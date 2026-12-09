@@ -619,23 +619,23 @@ void View::drawShape(QPainter& painter, const QTransform& arenaTransform, const 
         uint8_t b = sl.b;
         // Special case for objects with gravity, we add random colours
         if (shape.getGravity() != 0.f) {
-            r = utils::rnd(193);
-            g = utils::rnd(193);
-            b = utils::rnd(193);
+            r = static_cast<uint8_t>(utils::rnd(193));
+            g = static_cast<uint8_t>(utils::rnd(193));
+            b = static_cast<uint8_t>(utils::rnd(193));
         }
         // Fuel can't be collected while the shield is full (see
         // GameModel::collisionDetect()), so it's shown darker until it's needed
         if (shape.getGameShapeType() == GameShapeType::FUEL && m_model.shield() >= 1.0) {
-            r *= FUEL_NOT_NEEDED_BRIGHTNESS;
-            g *= FUEL_NOT_NEEDED_BRIGHTNESS;
-            b *= FUEL_NOT_NEEDED_BRIGHTNESS;
+            r = static_cast<uint8_t>(r * FUEL_NOT_NEEDED_BRIGHTNESS);
+            g = static_cast<uint8_t>(g * FUEL_NOT_NEEDED_BRIGHTNESS);
+            b = static_cast<uint8_t>(b * FUEL_NOT_NEEDED_BRIGHTNESS);
         }
         if (m_model.getGameState() == GameState::Menu
             || m_model.getGameState() == GameState::Paused) {
             // Dim everything
-            r *= 0.4;
-            g *= 0.4;
-            b *= 0.4;
+            r = static_cast<uint8_t>(r * 0.4);
+            g = static_cast<uint8_t>(g * 0.4);
+            b = static_cast<uint8_t>(b * 0.4);
         }
         // The pen is applied after mapping to the canvas, so line widths
         // aren't affected by the shape's or view's scaling
@@ -675,7 +675,8 @@ void View::drawCaptureField(QPainter& painter, const QTransform& arenaTransform)
         const double progress = (i * spacing + travelled) / depth;
         const double radius = CAPTURE_FAR - progress * depth;
         QColor colour = CAPTURE_ARC_COLOUR;
-        colour.setAlphaF(colour.alphaF() * std::sin(std::numbers::pi * progress) * fade);
+        colour.setAlphaF(
+            static_cast<float>(colour.alphaF() * std::sin(std::numbers::pi * progress) * fade));
         painter.setPen(QPen(colour, CAPTURE_ARC_THICKNESS * scale, Qt::SolidLine, Qt::RoundCap));
         QPolygonF arc;
         for (double angle = -CAPTURE_HALF_ANGLE; angle <= CAPTURE_HALF_ANGLE + 1e-9;
@@ -702,7 +703,10 @@ void View::drawGravityFields(QPainter& painter, const QTransform& arenaTransform
         for (const auto& debris : field.debris) {
             QColor colour = GRAVITY_DEBRIS_COLOUR;
             if (dimmed) {
-                colour = QColor(colour.red() * 0.4, colour.green() * 0.4, colour.blue() * 0.4);
+                colour = QColor(
+                    static_cast<int>(colour.red() * 0.4),
+                    static_cast<int>(colour.green() * 0.4),
+                    static_cast<int>(colour.blue() * 0.4));
             }
             colour.setAlphaF(
                 std::min(static_cast<float>(debris.age) / GRAVITY_DEBRIS_FADE_IN_TICKS, 1.f));

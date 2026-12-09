@@ -273,7 +273,7 @@ void GameShell::setMouseCursorVisible(bool value)
 
 void GameShell::setStickDeadZonePercent(int percent)
 {
-    m_gamepad.setDeadZone(percent / 100.f);
+    m_gamepad.setDeadZone(static_cast<float>(percent) / 100.f);
 }
 
 QRect GameShell::windowGeometry() const
@@ -708,7 +708,7 @@ void GameShell::rumble(uint16_t lowFreqIntensity, uint16_t highFreqIntensity, ui
 
 void GameShell::setRumbleIntensityPercent(int percent)
 {
-    m_gamepad.setRumbleIntensity(percent / 100.f);
+    m_gamepad.setRumbleIntensity(static_cast<float>(percent) / 100.f);
 }
 
 } // namespace amaze

@@ -147,9 +147,9 @@ void Audio::musicPlayLoop()
     m_music.play();
 }
 
-void Audio::setMusicVolumePercent(float volume)
+void Audio::setMusicVolumePercent(int percent)
 {
-    m_musicOutput.setVolume(std::clamp(volume, 0.f, 100.f) / 100.f);
+    m_musicOutput.setVolume(static_cast<float>(std::clamp(percent, 0, 100)) / 100.f);
 }
 
 } // namespace amaze

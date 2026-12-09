@@ -42,7 +42,7 @@ public:
 
     void musicLoad(const std::string& filename);
     void musicPlayLoop();
-    void setMusicVolumePercent(float volume);
+    void setMusicVolumePercent(int percent);
 
 private:
     QSoundEffect& sound(const std::string& key);

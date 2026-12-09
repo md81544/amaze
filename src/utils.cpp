@@ -36,7 +36,7 @@ uint8_t rnd(uint8_t max)
         return 0;
     }
     std::uniform_int_distribution<> distrib(0, max - 1);
-    return distrib(randomGenerator());
+    return static_cast<uint8_t>(distrib(randomGenerator()));
 }
 
 } // namespace helperfunctions

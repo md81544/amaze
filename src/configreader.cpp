@@ -80,8 +80,8 @@ std::string ConfigReader::read(const std::string& key, const std::string& defaul
         if (endPos == std::string::npos) {
             break; // no terminating brace so return string as is
         }
-        std::string key = value.substr(pos + 2, (endPos - pos) - 2);
-        value = value.substr(0, pos) + read(key, "") + value.substr(endPos + 1);
+        std::string referencedKey = value.substr(pos + 2, (endPos - pos) - 2);
+        value = value.substr(0, pos) + read(referencedKey, "") + value.substr(endPos + 1);
     }
     return value;
 }

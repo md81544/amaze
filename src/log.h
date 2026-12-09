@@ -11,6 +11,7 @@
 #include <mutex>
 #include <source_location>
 #include <stdexcept>
+#include <system_error>
 #include <string_view>
 #include <utility>
 
@@ -60,7 +61,7 @@ public:
         instance.m_ofs.open(filename.data(), std::ios::app);
         if (!instance.m_ofs) {
             throw std::runtime_error { std::format(
-                "mgo::Log: cannot open '{}': {}", filename, std::strerror(errno)) };
+                "mgo::Log: cannot open '{}': {}", filename, std::generic_category().message(errno)) };
         }
 
         instance.m_min_level = min_level;
