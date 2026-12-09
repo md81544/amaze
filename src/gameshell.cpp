@@ -13,8 +13,6 @@
 
 #ifdef __APPLE__
 #include <CoreGraphics/CoreGraphics.h>
-#include <objc/message.h>
-#include <objc/runtime.h>
 #endif
 
 namespace marengo {
@@ -64,21 +62,6 @@ void setSystemCursorHidden(bool hidden)
     } else {
         QGuiApplication::restoreOverrideCursor();
     }
-#endif
-}
-
-// Makes sure windows' latest drawing reaches the screen. On macOS, drawing is
-// only shown once the system's event loop goes idle or after it delivers a
-// real input event. The game redraws continuously so is never idle, and the
-// key presses we send the menu for the gamepad aren't real input events, so
-// without this the menu's drawing could take seconds to appear.
-void flushWindowDrawing()
-{
-#ifdef __APPLE__
-    // [CATransaction flush], without needing Objective-C++
-    static auto transactionClass = reinterpret_cast<id>(objc_getClass("CATransaction"));
-    static SEL flush = sel_registerName("flush");
-    reinterpret_cast<void (*)(id, SEL)>(objc_msgSend)(transactionClass, flush);
 #endif
 }
 
@@ -245,7 +228,6 @@ void GameShell::processMenuInput()
     // The dialog handles keyboard and mouse itself; we just translate gamepad
     // input into key presses for it.
     processGamepadForMenu();
-    flushWindowDrawing();
 
     // Keys held when the menu opened will be released in the dialog, so
     // release them here

@@ -607,6 +607,10 @@ bool MenuDialog::eventFilter(QObject* watched, QEvent* event)
             m_ok->setFocus();
         } else if (left) {
             // Nothing to the left
+        } else if (enter) {
+            // Don't rely on the dialog's default button (OK): as it isn't a
+            // window, Qt forgets which that is once a button's had focus
+            accept();
         } else {
             return QDialog::eventFilter(watched, event);
         }
