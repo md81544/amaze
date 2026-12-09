@@ -2,7 +2,8 @@
 
 // Options / level selection dialog used by the Qt adapter. The dialog's
 // result is QDialog::Accepted (OK), QDialog::Rejected (Cancel),
-// MenuDialog::RestartLevel or MenuDialog::ExitGame.
+// MenuDialog::RestartLevel or MenuDialog::ExitGame. It isn't a window of its
+// own: it covers its parent, the game's window, with a panel in the middle.
 //
 // It has two tabs, Levels and Options, above OK / Cancel / Restart Level /
 // Exit Game. It's
@@ -56,8 +57,15 @@ public:
     void setShoulderButtonNames(const std::optional<std::pair<std::string, std::string>>& names);
     // Moves to the tab on the left (-1) or right (1), if there is one
     void switchTab(int direction);
+    // The panel's: any smaller and it wouldn't fit
+    QSize minimumSizeHint() const override;
 
 protected:
+    // Keeps the panel in the middle
+    void resizeEvent(QResizeEvent* event) override;
+    // Keys aren't passed on to the game's window
+    void keyPressEvent(QKeyEvent* event) override;
+    void keyReleaseEvent(QKeyEvent* event) override;
     // Arrow-key navigation (also used by the gamepad, which sends arrow keys).
     // Each tab is a column of rows above the buttons: the level list, or the
     // options. Up/Down moves between rows, and from the last row down to the
@@ -102,6 +110,8 @@ private:
     QLabel* m_rightShoulderHint;
     std::optional<std::pair<std::string, std::string>> m_shoulderButtonNames;
     QTreeWidget* m_levelList;
+    // The border, which holds everything else
+    QFrame* m_panel;
     std::vector<Option> m_options;
     QFrame* m_displayChoice { nullptr };
     QPushButton* m_fullScreen { nullptr };

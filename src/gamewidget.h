@@ -35,6 +35,9 @@ public:
     void setFrameCallback(std::function<void(QPainter&)> callback);
     // Returns all input events received since the last call
     std::vector<GameInputEvent> takeInputEvents();
+    // Forgets which keys are down, e.g. when the menu opens, as their
+    // releases will go to it
+    void forgetKeysDown();
 
 protected:
     void paintGL() override;

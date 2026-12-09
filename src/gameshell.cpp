@@ -110,6 +110,8 @@ GameShell::GameShell(
         m_window->resize(size);
     }
     m_window->setCursor(Qt::BlankCursor);
+    // The menu's drawn inside the window, so must fit
+    m_window->setMinimumSize(m_menu->minimumSizeHint());
 
     QObject::connect(m_menu, &QDialog::finished, m_menu, [this](int result) {
         if (result == QDialog::Accepted) {
@@ -217,11 +219,12 @@ MenuType GameShell::updateMenu(MenuType menuType)
         QTimer::singleShot(0, m_menu, [this]() {
             m_menuOpenPending = false;
             m_menuStickKey = 0;
-            m_menu->prepareToShow(m_window->isFullScreen());
+            m_window->forgetKeysDown();
             m_menu->setShoulderButtonNames(m_gamepad.shoulderButtonNames());
             m_menu->show();
             m_menu->raise();
-            m_menu->activateWindow();
+            // Once it's visible, so it can give the level list focus
+            m_menu->prepareToShow(m_window->isFullScreen());
         });
     }
     return menuType;
@@ -248,8 +251,8 @@ void GameShell::processMenuInput()
     // release them here
     releaseHeldKeys();
 
-    // Discard game window input received while the menu is up (e.g. the
-    // focus loss caused by the dialog opening), except a request to quit,
+    // Discard game window input received while the menu is up (e.g. if
+    // another application was switched to), except a request to quit,
     // which is treated like the menu's Exit Game (so its options are saved)
     for (const auto& event : m_window->takeInputEvents()) {
         if (event.type == GameInputEvent::Type::Close && m_menu->isVisible()) {

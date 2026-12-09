@@ -171,11 +171,6 @@ if(WIN32)
     # how output still reaches a command prompt)
     set_target_properties(${APP_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
 
-    # For QWindowsApplication (see main.cpp). From Qt 6.10, private modules
-    # must be found separately; before that, finding Gui provides them
-    find_package(Qt6 QUIET COMPONENTS GuiPrivate)
-    target_link_libraries(${APP_NAME} PRIVATE Qt6::GuiPrivate)
-
     file(GLOB_RECURSE WINDOWS_DATA CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/data/*)
     set_property(TARGET ${APP_NAME} APPEND PROPERTY
         LINK_DEPENDS ${WINDOWS_DATA} ${CMAKE_SOURCE_DIR}/amaze.cfg)

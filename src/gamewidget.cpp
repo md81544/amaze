@@ -84,6 +84,11 @@ std::vector<GameInputEvent> GameWidget::takeInputEvents()
     return events;
 }
 
+void GameWidget::forgetKeysDown()
+{
+    m_keysDown.clear();
+}
+
 void GameWidget::paintGL()
 {
     QPainter painter(this);
@@ -136,7 +141,7 @@ void GameWidget::changeEvent(QEvent* event)
 {
     if (event->type() == QEvent::ActivationChange && !isActiveWindow()) {
         m_inputEvents.push_back({ GameInputEvent::Type::FocusLost });
-        // Key releases now go elsewhere (e.g. to the menu dialog), so forget
+        // Key releases now go to another application, so forget
         // which keys were down rather than wait for releases we won't get
         m_keysDown.clear();
     }

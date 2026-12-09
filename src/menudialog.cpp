@@ -33,9 +33,6 @@ namespace {
 // (The font isn't set here, as its weight can't be (see fonts.h), and any font
 // setting here would replace the font set on the dialog.)
 const char* const STYLE_SHEET = R"(
-QDialog {
-    background-color: black;
-}
 QFrame#border {
     background-color: @background;
     border: 2px solid @status;
@@ -223,6 +220,9 @@ bool isKey(const QKeyEvent* event, std::initializer_list<int> keys)
     return std::ranges::find(keys, event->key()) != keys.end();
 }
 
+// The panel's size, unless the window's too small for it
+constexpr QSize PANEL_SIZE(840, 690);
+
 } // namespace
 
 MenuDialog::MenuDialog(
@@ -237,16 +237,23 @@ MenuDialog::MenuDialog(
     , m_leftShoulderHint(new QLabel)
     , m_rightShoulderHint(new QLabel)
     , m_levelList(new QTreeWidget)
+    , m_panel(new QFrame(this))
     , m_ok(new QPushButton("OK"))
     , m_cancel(new QPushButton("Cancel"))
     , m_restartLevel(new QPushButton("Restart Level"))
     , m_exitGame(new QPushButton("Exit Game"))
 {
-    setWindowTitle("Amaze");
-    setModal(true);
-    // No title bar: the OS's light-mode one clashes with the game. The
-    // green border drawn by the "border" frame below marks the edges instead.
-    setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);
+    // Not a window of its own but a child of the game's window, which it
+    // covers (so clicks beside the panel can't reach the game), with the panel
+    // in the middle and the game showing around it. (On Windows, a window of
+    // its own appearing over the game's full screen OpenGL window would make
+    // the screen blank while Windows stopped giving the game the screen to
+    // itself.)
+    setWindowFlags(Qt::Widget);
+    // Hidden until opened: otherwise, as a child, it would be shown along with
+    // the game's window
+    hide();
+    parent->installEventFilter(this); // to follow its size
 
     // Tabs, with hints at either side for the gamepad buttons which switch
     // between them
@@ -309,12 +316,10 @@ MenuDialog::MenuDialog(
         updateFocusHighlight();
     });
 
-    // A border and bezel, like the status panel's
-    auto* border = new QFrame;
+    // A border and bezel, like the status panel's. (The panel's placed by
+    // resizeEvent().)
+    auto* border = m_panel;
     border->setObjectName("border");
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(0, 0, 0, 0);
-    outer->addWidget(border);
     auto* bezel = new QFrame;
     bezel->setObjectName("bezel");
     auto* borderLayout = new QVBoxLayout(border);
@@ -358,8 +363,33 @@ MenuDialog::MenuDialog(
     }
     setStyleSheet(makeStyleSheet());
 
-    resize(840, 690);
+    setGeometry(parent->rect());
     showTab(LevelsTab);
+}
+
+QSize MenuDialog::minimumSizeHint() const
+{
+    return m_panel->minimumSizeHint();
+}
+
+void MenuDialog::resizeEvent(QResizeEvent* event)
+{
+    QDialog::resizeEvent(event);
+    const QSize size = PANEL_SIZE.boundedTo(this->size()).expandedTo(m_panel->minimumSizeHint());
+    m_panel->setGeometry(QStyle::alignedRect(layoutDirection(), Qt::AlignCenter, size, rect()));
+}
+
+void MenuDialog::keyPressEvent(QKeyEvent* event)
+{
+    QDialog::keyPressEvent(event); // e.g. Escape for Cancel
+    // Keep the rest from the game's window, which is the parent
+    event->accept();
+}
+
+void MenuDialog::keyReleaseEvent(QKeyEvent* event)
+{
+    QDialog::keyReleaseEvent(event);
+    event->accept();
 }
 
 QWidget* MenuDialog::makeLevelsPage()
@@ -534,6 +564,12 @@ std::vector<QWidget*> MenuDialog::rows() const
 
 bool MenuDialog::eventFilter(QObject* watched, QEvent* event)
 {
+    if (watched == parent()) {
+        if (event->type() == QEvent::Resize) {
+            setGeometry(parentWidget()->rect());
+        }
+        return QDialog::eventFilter(watched, event);
+    }
     if (event->type() != QEvent::KeyPress) {
         return QDialog::eventFilter(watched, event);
     }
