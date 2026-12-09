@@ -166,6 +166,11 @@ target_link_libraries(${APP_NAME} PRIVATE
 # amaze.cfg and data/ beside itself)
 # ---------------------------------------------------------------------------
 if(WIN32)
+    # A GUI program, so no console window opens alongside the game. Qt's
+    # entry point library supplies the WinMain() this needs (see main.cpp for
+    # how output still reaches a command prompt)
+    set_target_properties(${APP_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
+
     file(GLOB_RECURSE WINDOWS_DATA CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/data/*)
     set_property(TARGET ${APP_NAME} APPEND PROPERTY
         LINK_DEPENDS ${WINDOWS_DATA} ${CMAKE_SOURCE_DIR}/amaze.cfg)

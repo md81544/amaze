@@ -29,9 +29,32 @@
 #endif
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+
+#include <cstdio>
 #endif
 
 namespace {
+
+#ifdef _WIN32
+// On Windows the game is a GUI program, which has no console, so what it
+// writes to stdout and stderr (--help, --trace's JSON, errors) would go
+// nowhere when it's run from a command prompt. So this writes to the prompt's
+// console, if there is one, unless output is redirected already (e.g. to a
+// pipe, as when level_designer runs --trace).
+void useParentConsole()
+{
+    if (!AttachConsole(ATTACH_PARENT_PROCESS)) {
+        return;
+    }
+    FILE* stream;
+    if (GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) == FILE_TYPE_UNKNOWN) {
+        freopen_s(&stream, "CONOUT$", "w", stdout);
+    }
+    if (GetFileType(GetStdHandle(STD_ERROR_HANDLE)) == FILE_TYPE_UNKNOWN) {
+        freopen_s(&stream, "CONOUT$", "w", stderr);
+    }
+}
+#endif
 
 // Debug builds treat every level as completed (see CMakeLists.txt)
 #ifdef AMAZE_ALL_LEVELS_COMPLETED
@@ -111,6 +134,10 @@ int traceCommand(const marengo::amaze::ProgramOptions& options, const std::strin
 int main(int argc, char* argv[])
 {
     using namespace marengo::amaze;
+
+#ifdef _WIN32
+    useParentConsole();
+#endif
 
     try {
 
