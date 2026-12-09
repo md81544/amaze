@@ -14,6 +14,7 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <vector>
 
 using Catch::Approx;
 using marengo::amaze::ArenaSound;
@@ -349,18 +350,19 @@ std::string shipTargetLevel(double speed, double dy)
 }
 
 // Runs until the rock hits the ship
+// (Nothing follows FAIL(), which throws, as MSVC rejects unreachable code)
 RicochetHit hitShip(TestLevel& level)
 {
-    for (int tick = 0; tick < 10 * TICKS_PER_SECOND; ++tick) {
+    std::vector<RicochetHit> hits;
+    for (int tick = 0; tick < 10 * TICKS_PER_SECOND && hits.empty(); ++tick) {
         level.model().tick();
-        auto hits = level.model().takeRicochetHits();
-        if (!hits.empty()) {
-            REQUIRE(hits.size() == 1);
-            return hits[0];
-        }
+        hits = level.model().takeRicochetHits();
     }
-    FAIL("The rock didn't hit the ship");
-    return {};
+    if (hits.empty()) {
+        FAIL("The rock didn't hit the ship");
+    }
+    REQUIRE(hits.size() == 1);
+    return hits[0];
 }
 
 } // namespace
@@ -536,18 +538,18 @@ TEST_CASE("A moving ricocheting object doesn't respawn once its time to live is 
 RicochetHit driveShipLeft(TestLevel& level)
 {
     auto& ship = level.model().shipModel();
-    for (int tick = 0; tick < 200; ++tick) {
+    std::vector<RicochetHit> hits;
+    for (int tick = 0; tick < 200 && hits.empty(); ++tick) {
         ship.setShipX(500 - tick);
         ship.setShipY(500);
         level.model().tick();
-        auto hits = level.model().takeRicochetHits();
-        if (!hits.empty()) {
-            REQUIRE(hits.size() == 1);
-            return hits[0];
-        }
+        hits = level.model().takeRicochetHits();
     }
-    FAIL("Nothing hit the ship");
-    return {};
+    if (hits.empty()) {
+        FAIL("Nothing hit the ship");
+    }
+    REQUIRE(hits.size() == 1);
+    return hits[0];
 }
 
 void moveShipAway(TestLevel& level)
