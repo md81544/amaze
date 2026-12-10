@@ -72,6 +72,15 @@ void Audio::soundPlay(const std::string& key, float volume)
     }
 }
 
+void Audio::soundRestart(const std::string& key, float volume)
+{
+    auto& s = sound(key);
+    s.stop();
+    s.setVolume(std::clamp(volume, 0.f, 1.f));
+    s.setLoopCount(1);
+    s.play();
+}
+
 void Audio::soundLoadPanned(const std::string& key, const std::string& filename)
 {
     checkFileExists(filename);

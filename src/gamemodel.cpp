@@ -282,6 +282,7 @@ void GameModel::initialise(const std::string& levelFileName)
     m_ricochetHits.clear();
     m_arenaSounds.clear();
     m_captureOn = false;
+    m_captureFailure = CaptureFailure::None;
     m_captureTicks = 0;
     m_captureCharge = 1.0;
     m_ballast.clear();
@@ -760,6 +761,9 @@ QPointF GameModel::captureVelocity(QPointF point, QPointF velocity) const
 void GameModel::setCaptureHeld(bool held)
 {
     m_captureOn = held && m_captureCharge > 0.0 && !ballastFull();
+    if (held && ballastFull() && m_gameState == GameState::Running) {
+        m_captureFailure = CaptureFailure::BallastFull;
+    }
 }
 
 void GameModel::tickCapture()
@@ -771,6 +775,7 @@ void GameModel::tickCapture()
         if (m_captureCharge < 1e-9) {
             m_captureCharge = 0.0;
             m_captureOn = false;
+            m_captureFailure = CaptureFailure::OutOfCharge;
         }
     } else if (m_captureCharge < 1.0) {
         m_captureCharge += 1.0 / (CAPTURE_RECHARGE_SECONDS * TICKS_PER_SECOND);
@@ -783,6 +788,11 @@ void GameModel::tickCapture()
 bool GameModel::captureActive() const
 {
     return m_captureOn;
+}
+
+GameModel::CaptureFailure GameModel::takeCaptureFailure()
+{
+    return std::exchange(m_captureFailure, CaptureFailure::None);
 }
 
 double GameModel::captureCharge() const

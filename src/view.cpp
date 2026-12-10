@@ -276,6 +276,13 @@ void View::playSounds()
         m_audio.soundFade("rocket");
     }
 
+    // The capture field hums while it's on (not while paused, though it stays on)
+    if (m_model.captureActive() && m_model.getGameState() == GameState::Running) {
+        m_audio.soundLoop("tractor", 100.f);
+    } else {
+        m_audio.soundFade("tractor");
+    }
+
     if (m_model.getGameState() == GameState::Exploding) {
         m_audio.soundPlay("collision");
     }
@@ -284,6 +291,7 @@ void View::playSounds()
 void View::stopSounds()
 {
     m_audio.soundFade("rocket");
+    m_audio.soundFade("tractor");
 }
 
 void View::draw(QPainter& painter, const QSizeF& canvasSize) const

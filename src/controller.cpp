@@ -96,6 +96,8 @@ Controller::Controller(
     m_audio.soundLoad("success", (dataPath / "success.wav").string());
     m_audio.soundLoad("breakable", (dataPath / "breakable.wav").string());
     m_audio.soundLoad("scrape", (dataPath / "scrape.wav").string());
+    m_audio.soundLoad("tractor", (dataPath / "tractor.wav").string());
+    m_audio.soundLoad("tractor_off", (dataPath / "tractor_off.wav").string());
     m_audio.soundLoadPanned("ejection", (dataPath / "ejection.wav").string());
     m_audio.soundLoadPanned("implode", (dataPath / "implode.wav").string());
     m_audio.musicLoad((dataPath / "music.ogg").string());
@@ -450,6 +452,18 @@ void Controller::tick()
             m_gameModel.tick();
             arenaSounds();
             ricochetHits();
+            switch (m_gameModel.takeCaptureFailure()) {
+                case GameModel::CaptureFailure::None:
+                    break;
+                case GameModel::CaptureFailure::OutOfCharge:
+                    // (Once: it stays off until the control is pressed again)
+                    m_audio.soundPlay("tractor_off");
+                    break;
+                case GameModel::CaptureFailure::BallastFull:
+                    // Each press is answered, even if the last is still sounding
+                    m_audio.soundRestart("tractor_off");
+                    break;
+            }
             if (m_gameModel.getGameState() == GameState::Running) {
                 collisionChecks();
             }

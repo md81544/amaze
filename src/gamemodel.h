@@ -190,6 +190,13 @@ public:
     // switches off when it fills up.
     void setCaptureHeld(bool held);
     bool captureActive() const;
+    // How the capture field has failed since this was last called, if it has
+    enum class CaptureFailure {
+        None,
+        OutOfCharge, // it ran out while on
+        BallastFull, // its control was pressed while the ballast was full
+    };
+    CaptureFailure takeCaptureFailure();
     // From 1 (fully charged) down to 0 as it's used, and back up as it recharges
     double captureCharge() const;
     // How many ticks it's been on for, in all (for animating it)
@@ -274,6 +281,7 @@ private:
     QPointF captureVelocity(QPointF point, QPointF velocity) const;
     void tickCapture();
     bool m_captureOn { false };
+    CaptureFailure m_captureFailure { CaptureFailure::None };
     int m_captureTicks { 0 };
     double m_captureCharge { 1.0 };
     // Captured ricochets (hidden and inactive), last captured last

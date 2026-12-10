@@ -27,6 +27,9 @@ public:
     // Play once at the given volume (0 to 1), unless already playing, in
     // which case it carries on at that volume
     void soundPlay(const std::string& key, float volume = 1.f);
+    // Play once at the given volume (0 to 1) from the beginning, stopping it
+    // first if it's already playing
+    void soundRestart(const std::string& key, float volume = 1.f);
     // Load a sound which can be played to the left or right (see
     // soundPlayPanned()). It must be a 16-bit PCM WAV file.
     void soundLoadPanned(const std::string& key, const std::string& filename);
