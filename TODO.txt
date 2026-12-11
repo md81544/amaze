@@ -1,8 +1,44 @@
+* New item: "collector" - a collector is an object which has a constant
+  tractor beam (exactly like the ship's one except it's constantly on.
+  - The tractor beam should be displayed like the ship's, except maybe a little
+    fainter/darker
+  - It will attract ricochet objects, and the ship.
+  - The length and angle of the beam can be defined in level_designer.
+  - It can be destroyed by firing ricochet objects at it, but if the RO is
+    caught in the tractor beam, it will just be swallowed. To destroy it with
+    an RO one would need to fire at the side, or rear of the collector.
+  - Same colour as emitters. Shape maybe a crescent shape, like a parabolic dish?
+
+* New item: Gravity shield
+    - The gravity shield should be definable in level_designer.
+    - It will be displayed as a hatched rectangle in the same colour as
+      breakable lines.
+    - It will be breakable.
+    - If the straight line between the ship/RO and a gravity object is blocked
+      by a gravity shield, the gravitational pull will be zero.
+
+* New item: worm holes
+    - these would be defined as two ends of an invisible line (perhaps visible
+      in level_designer itself, not in amaze).
+    - When the ship collides with one end of the worm hole, it will shrink to nothing,
+      then grow back to original size at the other end.
+    - Sound effect for the shrink/regrow
+    - Ship's momentum and orientation will be preserved
+    - Both "ends" of the wormhole will be represented as an empty circle (approximately
+      the size of the fuel object) with short radial lines at its perimeter. Their
+      colour should be 0x00FF00.
+    - RO objects that hit wormholes will also travel through them in the same manner.
+    - Non-breakable.
+
+* Ricochet objects with a TTL - we already have ROs which, if they start
+  stationary, their TTL is disregarded, and they regenerate after their TTL expires
+  if they have moved. It appears if a ship collects one of these ROs, they then
+  don't regenerate any more. This was the original intention, but now I'd
+  like them to regenerate regardless of how they move from their original location.
+
 * Add ricochets to the levels whose breakables must be broken to reach the
   exit, as only ricochets can break them now: levels 4 and 6-13 (and the test
   levels 97-99). Level 5's breakable can be got round.
-
-* Gravity shield? Breakable?
 
 * Add a help screen, explaining the controls (keyboard and gamepad, including
   the capture field: 'z' or the left trigger, and firing ballast: 'x' or the
@@ -16,9 +52,11 @@
   Tidier, but measured rounding drift is negligible (~1e-9 units after 10 hours), so
   there's no visible benefit. Collision and drawing already use QLineF/QTransform.
 
-* Replace "EXIT" with some form of symbol
-
 * Standardise fuel items
+  - Fuel items appear differently in some older levels. Instead of defining them
+    as a series of lines, let's always draw them the same way. I'd prefer them
+    to look a little less like an asterisk - maybe an asterisk with a circle inside
+    to give them more of a stylised "sun" look?
 
 * (Low priority) On macOS the app's first key press stalls for 100ms+ (the
   Get Ready screen hides it from play, but it's noticeable). Turning off input
