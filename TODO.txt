@@ -65,10 +65,6 @@
   for the current keyboard layout (TISCopyCurrentKeyboardLayoutInputSource)
   in a small Objective-C++ (.mm) file. Only a guess at the cause.
 
-* Windows: give amaze.exe an icon (an .ico in a .rc file added to the target,
-  as notabene3 does), so Explorer and the taskbar show one. amaze.icns is the
-  macOS one.
-
 * Windows: write the log somewhere writable, e.g. %LOCALAPPDATA%\amaze, rather
   than next to amaze.exe (main.cpp), which won't be writable once the game's
   installed, e.g. in Program Files

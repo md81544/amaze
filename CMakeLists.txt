@@ -171,6 +171,14 @@ if(WIN32)
     # how output still reaches a command prompt)
     set_target_properties(${APP_NAME} PROPERTIES WIN32_EXECUTABLE TRUE)
 
+    # The exe's own icon, for Explorer and the taskbar. Qt also picks up the
+    # IDI_ICON1 resource as the window's icon. amaze.icns is the macOS one
+    set(AMAZE_WINDOWS_ICON ${CMAKE_SOURCE_DIR}/amaze.ico)
+    configure_file(${CMAKE_SOURCE_DIR}/amaze.rc.in amaze.rc @ONLY)
+    target_sources(${APP_NAME} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/amaze.rc)
+    set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/amaze.rc PROPERTIES
+        OBJECT_DEPENDS ${AMAZE_WINDOWS_ICON})
+
     file(GLOB_RECURSE WINDOWS_DATA CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/data/*)
     set_property(TARGET ${APP_NAME} APPEND PROPERTY
         LINK_DEPENDS ${WINDOWS_DATA} ${CMAKE_SOURCE_DIR}/amaze.cfg)
