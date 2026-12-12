@@ -80,6 +80,10 @@ private:
     double m_panelTitleHeight { 0.0 };
     double m_panelValueWidth { 0.0 };
 
+    // Whether the capture field was on at the last playSounds(), so its hum
+    // can start from the beginning each time it's switched on
+    bool m_captureWasActive { false };
+
     // The thrust bar's fill, which follows the thrust smoothly so that small,
     // rapid changes (e.g. from a gamepad stick) don't make it jitter
     mutable double m_thrustBarFill { 0.0 };

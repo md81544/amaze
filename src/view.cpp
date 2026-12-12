@@ -276,11 +276,22 @@ void View::playSounds()
         m_audio.soundFade("rocket");
     }
 
-    // The capture field hums while it's on (not while paused, though it stays on)
+    // The capture field hums while it's on (not while paused, though it stays
+    // on). Each time it's switched on, the hum starts from the beginning,
+    // rather than carrying on from where it faded.
+    // (While paused it's left as it was, so if the field is switched on then,
+    // the hum starts from the beginning when the game resumes.)
     if (m_model.captureActive() && m_model.getGameState() == GameState::Running) {
-        m_audio.soundLoop("tractor", 100.f);
+        if (!m_captureWasActive) {
+            m_audio.soundLoopRestart("tractor", 100.f);
+        } else {
+            m_audio.soundLoop("tractor", 100.f);
+        }
     } else {
         m_audio.soundFade("tractor");
+    }
+    if (m_model.getGameState() != GameState::Paused) {
+        m_captureWasActive = m_model.captureActive();
     }
 
     if (m_model.getGameState() == GameState::Exploding) {

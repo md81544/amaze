@@ -137,6 +137,15 @@ void Audio::soundLoop(const std::string& key, float volume)
     }
 }
 
+void Audio::soundLoopRestart(const std::string& key, float volume)
+{
+    auto& s = sound(key);
+    s.stop();
+    s.setVolume(std::clamp(volume, 0.f, 100.f) / 100.f);
+    s.setLoopCount(QSoundEffect::Infinite);
+    s.play();
+}
+
 void Audio::soundFade(const std::string& key)
 {
     auto& s = sound(key);

@@ -40,6 +40,9 @@ public:
     void soundPlayPanned(const std::string& key, float volume, double pan);
     // Loop at the given volume (percent), starting it if not already playing
     void soundLoop(const std::string& key, float volume);
+    // Loop at the given volume (percent) from the beginning, stopping it
+    // first if it's already playing (or fading)
+    void soundLoopRestart(const std::string& key, float volume);
     // Reduce the volume a little; call repeatedly to fade out
     void soundFade(const std::string& key);
 
