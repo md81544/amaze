@@ -37,7 +37,8 @@ constexpr int MIN_STICK_DEAD_ZONE_PERCENT = 3;
 constexpr int MAX_STICK_DEAD_ZONE_PERCENT = 25;
 
 struct MenuResults {
-    int musicVolumePercent { 100 };
+    // (Quiet by default, so it doesn't drown out the sound effects)
+    int musicVolumePercent { 10 };
     int stickDeadZonePercent { 5 };
     // Scales all gamepad rumble; 0 turns it off
     int rumbleIntensityPercent { 100 };

@@ -49,6 +49,12 @@ public:
     void musicLoad(const std::string& filename);
     void musicPlayLoop();
     void setMusicVolumePercent(int percent);
+    // Fade the music out a step, pausing it once it's silent; call each tick
+    // to fade out quickly (e.g. while the game is paused)
+    void musicFadeOut();
+    // Fade the music back in a step, resuming it where it was paused; call
+    // each tick to fade in quickly
+    void musicFadeIn();
 
 private:
     QSoundEffect& sound(const std::string& key);
@@ -60,6 +66,11 @@ private:
     QTemporaryDir m_pannedDir;
     QAudioOutput m_musicOutput;
     QMediaPlayer m_music;
+    // The volume the user chose (0 to 1), and how far it's faded in, from 0
+    // (silent) to 1 (at that volume)
+    float m_musicVolume { 1.f };
+    float m_musicFadeLevel { 1.f };
+    void applyMusicVolume();
 };
 
 } // namespace amaze

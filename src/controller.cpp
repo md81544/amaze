@@ -410,6 +410,13 @@ void Controller::processMenu()
 void Controller::tick()
 {
     m_scheduler.processSchedule();
+    // The music fades out quickly while the game is paused, and back in when
+    // it resumes
+    if (m_gameModel.getGameState() == GameState::Paused) {
+        m_audio.musicFadeOut();
+    } else {
+        m_audio.musicFadeIn();
+    }
     switch (m_gameModel.getGameState()) {
         case GameState::Paused:
             m_shell.rumble(0, 0, 0); // turn off any rumbles

@@ -21,6 +21,9 @@ constexpr int PAN_POSITIONS = 9;
 // The furthest left or right they're panned (see panned()): short of 1, so
 // the further ear can still hear them a little
 constexpr double MAX_PAN = 0.8;
+// How much the music fades by each call to Audio::musicFadeOut() or
+// musicFadeIn(): called each tick (120 a second), it takes about 0.4 seconds
+constexpr float MUSIC_FADE_STEP = 1.f / 48.f;
 
 void checkFileExists(const std::string& filename)
 {
@@ -161,13 +164,44 @@ void Audio::musicLoad(const std::string& filename)
 void Audio::musicPlayLoop()
 {
     m_music.setLoops(QMediaPlayer::Infinite);
-    m_musicOutput.setVolume(1.f);
+    m_musicFadeLevel = 1.f;
+    applyMusicVolume();
     m_music.play();
 }
 
 void Audio::setMusicVolumePercent(int percent)
 {
-    m_musicOutput.setVolume(static_cast<float>(std::clamp(percent, 0, 100)) / 100.f);
+    m_musicVolume = static_cast<float>(std::clamp(percent, 0, 100)) / 100.f;
+    applyMusicVolume();
+}
+
+void Audio::musicFadeOut()
+{
+    if (m_musicFadeLevel <= 0.f) {
+        return;
+    }
+    m_musicFadeLevel = std::max(m_musicFadeLevel - MUSIC_FADE_STEP, 0.f);
+    applyMusicVolume();
+    if (m_musicFadeLevel <= 0.f) {
+        m_music.pause();
+    }
+}
+
+void Audio::musicFadeIn()
+{
+    if (m_musicFadeLevel >= 1.f) {
+        return;
+    }
+    if (m_music.playbackState() == QMediaPlayer::PausedState) {
+        m_music.play();
+    }
+    m_musicFadeLevel = std::min(m_musicFadeLevel + MUSIC_FADE_STEP, 1.f);
+    applyMusicVolume();
+}
+
+void Audio::applyMusicVolume()
+{
+    m_musicOutput.setVolume(m_musicVolume * m_musicFadeLevel);
 }
 
 } // namespace amaze
