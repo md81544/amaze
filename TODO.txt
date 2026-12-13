@@ -1,9 +1,13 @@
 * New item: "collector" - a collector is an object which has a constant
-  tractor beam (exactly like the ship's one except it's constantly on.
+  tractor beam (exactly like the ship's one except it's constantly on).
   - The tractor beam should be displayed like the ship's, except maybe a little
     fainter/darker
-  - It will attract ricochet objects, and the ship.
-  - The length and angle of the beam can be defined in level_designer.
+  - It will attract ricochet objects, and the ship. Ricochet objects will be
+    attracted at the same speed as when the ship collects ballast. The ship should
+    be attracted by the amount definged for the "strength" property in the level_-
+    designer. The strength property should equate to gravity objects' gravity values,
+    where 10-100 are probably appropriate values.
+  - The length, strength, and angle of the beam can be defined in level_designer.
   - It can be destroyed by firing ricochet objects at it, but if the RO is
     caught in the tractor beam, it will just be swallowed. To destroy it with
     an RO one would need to fire at the side, or rear of the collector.
@@ -29,6 +33,10 @@
       colour should be 0x00FF00.
     - RO objects that hit wormholes will also travel through them in the same manner.
     - Non-breakable.
+
+* Breakable walls' explosion
+    - I much prefer the look of how, for example, emitters explode compared to the
+      old effect for breakable walls - they should explode in the same way.
 
 * Ricochet objects with a TTL - we already have ROs which, if they start
   stationary, their TTL is disregarded, and they regenerate after their TTL expires
