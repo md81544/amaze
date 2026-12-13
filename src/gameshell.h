@@ -101,7 +101,7 @@ private:
     // Releases any rotate / thrust keys held, e.g. when their releases will go
     // elsewhere because the window has lost focus
     void releaseHeldKeys();
-    void processGamepadForGame();
+    void processGamepadForGame(bool paused);
     // Starts, adjusts or stops the rumble for right-stick thrust (0 to 1)
     void updateThrustRumble(float thrust);
     void processGamepadForMenu();

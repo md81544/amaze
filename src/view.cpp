@@ -266,8 +266,9 @@ View::~View() = default;
 
 void View::playSounds()
 {
-    // (No rocket noise while waiting to start, even if thrust is held)
-    if (m_model.shipModel().isAccelerating() && m_model.getGameState() != GameState::GetReady) {
+    // (No rocket noise while waiting to start or paused, even if thrust is held)
+    if (m_model.shipModel().isAccelerating() && m_model.getGameState() != GameState::GetReady
+        && m_model.getGameState() != GameState::Paused) {
         float vol = m_model.shipModel().accelerationAmount() * 2000.f;
         vol = std::clamp(vol, 2.f, 100.f);
 

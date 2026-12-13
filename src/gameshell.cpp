@@ -307,7 +307,7 @@ void GameShell::registerControlHandler(KeyControls key, ControlHandler controlHa
 
 void GameShell::processInput(bool paused)
 {
-    processGamepadForGame();
+    processGamepadForGame(paused);
 
     for (const auto& event : m_window->takeInputEvents()) {
         switch (event.type) {
@@ -497,15 +497,17 @@ void GameShell::releaseHeldKeys()
     m_shiftHeld = false;
 }
 
-void GameShell::processGamepadForGame()
+void GameShell::processGamepadForGame(bool paused)
 {
+    // While paused, the sticks and triggers are ignored except to release
+    // controls (as with the keyboard), and there's no thrust rumble
     for (const auto& evt : m_gamepad.getEvents()) {
         switch (evt.eventType) {
             case gamepad::EventType::Analogue:
                 {
                     // Left stick for rotation
                     float r = evt.analogue.leftX;
-                    if (std::abs(r) > 0.01f) { // (the dead zone is applied by Gamepad)
+                    if (!paused && std::abs(r) > 0.01f) { // (the dead zone is applied by Gamepad)
                         m_gamepadInUse = true;
                         m_controlHandlers[KeyControls::LR_ANALOGUE](true, -r);
                     } else {
@@ -516,7 +518,7 @@ void GameShell::processGamepadForGame()
 
                     // Right stick for acceleration
                     float v = evt.analogue.rightY;
-                    if (v > 0.01f) {
+                    if (!paused && v > 0.01f) {
                         m_gamepadInUse = true;
                         m_controlHandlers[KeyControls::ACCELERATE](true, v * FULL_THRUST);
                     } else {
@@ -524,12 +526,12 @@ void GameShell::processGamepadForGame()
                             m_controlHandlers[KeyControls::ACCELERATE](false, 0.f);
                         }
                     }
-                    updateThrustRumble(v);
+                    updateThrustRumble(paused ? 0.f : v);
 
                     // Left trigger for the capture field, on while it's
                     // pulled past halfway
                     float trigger = evt.analogue.leftTrigger;
-                    if (!m_leftTriggerPulled && trigger > TRIGGER_PULLED) {
+                    if (!paused && !m_leftTriggerPulled && trigger > TRIGGER_PULLED) {
                         m_leftTriggerPulled = true;
                         m_gamepadInUse = true;
                         m_controlHandlers[KeyControls::CAPTURE](true, trigger);
@@ -541,7 +543,7 @@ void GameShell::processGamepadForGame()
                     // Right trigger fires ballast, once each time it's pulled
                     // past halfway
                     float fireTrigger = evt.analogue.rightTrigger;
-                    if (!m_rightTriggerPulled && fireTrigger > TRIGGER_PULLED) {
+                    if (!paused && !m_rightTriggerPulled && fireTrigger > TRIGGER_PULLED) {
                         m_rightTriggerPulled = true;
                         m_gamepadInUse = true;
                         m_controlHandlers[KeyControls::FIRE](true, fireTrigger);
